@@ -76,7 +76,7 @@ ts559_aplyase_uvsens <- ggplot(df_ss, aes(x = UV, y = mean_surv, color = Strain,
     axis.title    = element_text(face = 'bold', size = 18, color = "black"),
     axis.text     = element_text(size = 14, face = 'bold', color = "black"),
     legend.title  = element_blank(), 
-    legend.text   = element_text(face = 'bold', size = 11),
+    legend.text   = element_text(face = 'bold', size = 20),
     legend.position = "right",
     panel.grid.minor = element_blank()
   )
