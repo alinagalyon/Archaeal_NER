@@ -185,46 +185,67 @@ labels_facets <- bind_rows(
   tibble(Facet = facet_order[-1], label_html = map_chr(facet_order[-1], ~fmt_html(.x, LD50_map[.x])), y_pos = 80)
 ) %>% mutate(Facet = factor(Facet, levels = facet_order))
 
-# 5. FINAL PLOT ----------------------------------------------------------------
+# 5. FINAL PUBLICATION-READY FITTED PLOT ---------------------------------------
 
 uv_sens_fitted <- ggplot() +
-  # Modeled survival curves
-  geom_line(data = preds_facets, aes(x = UV, y = y, color = Strain, group = Strain), linewidth = 1.4) +
+  # 1. Modeled survival curves (Thicker lines for clarity)
+  geom_line(data = preds_facets, 
+            aes(x = UV, y = y, color = Strain, group = Strain), 
+            linewidth = 1.4) +
   
-  # Actual mean data points
-  geom_point(data = means_facets, aes(x = UV, y = mean_surv, color = Strain, shape = Strain), size = 3, stroke = 1.2) +
+  # 2. Actual mean data points (Matching the bold style)
+  geom_point(data = means_facets, 
+             aes(x = UV, y = mean_surv, color = Strain, shape = Strain), 
+             size = 3.5, stroke = 1.2) +
   
-  # LD50 reference lines (Horizontal 50% line and vertical dose lines)
-  geom_hline(yintercept = 50, linetype = 2, alpha = 0.5) +
+  # 3. LD50 reference lines (Horizontal 50% line and vertical dose lines)
+  geom_hline(yintercept = 50, linetype = "dashed", alpha = 0.5) +
   geom_vline(data = LD50_facets %>% filter(!is.na(LD50)), 
-             aes(xintercept = LD50, color = Strain), linetype = 2, linewidth = 0.8, show.legend = FALSE) +
+             aes(xintercept = LD50, color = Strain), 
+             linetype = "dashed", linewidth = 0.8, show.legend = FALSE) +
   
-  # Text annotations for LD50 values (rendered via ggtext)
-  geom_richtext(data = labels_facets, aes(x = 105, y = y_pos, label = label_html),
-                hjust = 0.9, size = 3.5, fill = NA, label.color = NA, inherit.aes = FALSE) +
+  # 4. Text annotations for LD50 values (rendered via ggtext)
+  geom_richtext(data = labels_facets, 
+                aes(x = 100, y = y_pos, label = label_html),
+                hjust = 1, size = 4, fill = NA, label.color = NA, 
+                inherit.aes = FALSE, fontface = "bold") +
   
-  # Scales and Customizations
+  # 5. Color and Shape Scales (Using your specific palette)
   scale_color_manual(values = pal, breaks = strain_order, labels = legend_labels) +
   scale_shape_manual(values = shape_map, breaks = strain_order, labels = legend_labels) +
-  scale_x_continuous(expand = c(0, 0), limits = c(0, 110), breaks = seq(0, 100, 20)) +
-  scale_y_continuous(limits = c(0, 105), breaks = seq(0, 100, 25)) +
   
-  # Labels and Theming
+  # 6. Axis Scales (Using the 0-90, 10-step formatting)
+  scale_x_continuous(expand = c(0, 0), limits = c(0, 110), breaks = seq(0, 90, 10)) +
+  scale_y_continuous(expand = c(0, 0), limits = c(0, 105), breaks = seq(0, 100, 20)) +
+  
+  # 7. Labels and Titles
   labs(title = "UV Sensitivity: TS559 vs putative \u2206NER strains",
        y = "% Survival",
        x = expression(bold("UV Dose (J/m"^2*")"))) +
-  theme_minimal(base_size = 14) +
-  theme(legend.position = "none", # Legend removed per your request
-        plot.title = element_text(hjust = 0.5, face = "bold"),
-        strip.text = element_text(face = "bold", size = 12),
-        panel.border = element_rect(colour = "black", fill = NA)) +
-  facet_wrap(~ Facet, ncol = 3, labeller = labeller(Facet = facet_labels))
+  
+  # 8. Unified Formatting Theme
+  theme_minimal(base_size = 16) +
+  theme(
+    legend.position = "none",
+    plot.title    = element_text(hjust = 0.5, face = "bold", size = 18),
+    axis.title    = element_text(face = "bold"),
+    axis.text     = element_text(face = "bold", color = "black"),
+    strip.text    = element_text(face = "bold", size = 16),
+    panel.border  = element_rect(colour = "black", fill = NA, linewidth = 1.2),
+    panel.grid.minor = element_blank() # Cleans up the background
+  ) +
+  
+  # 9. Faceting
+  facet_wrap(~ Facet, ncol = 2, labeller = labeller(Facet = facet_labels))
+
+# Display the plot
+print(uv_sens_fitted)
 
 ggsave("UV_sensitivity/∆NER/03_output/UV_FittedSurvival_Plot.pdf", 
         plot = uv_sens_fitted, 
         device = cairo_pdf, 
-        width = 12, 
-        height = 10)
+        width = 16, 
+        height = 14)
 
 ##### Final AIC and LD50 table #####
 

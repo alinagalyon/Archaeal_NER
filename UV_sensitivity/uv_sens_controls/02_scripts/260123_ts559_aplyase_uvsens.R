@@ -60,14 +60,14 @@ ts559_aplyase_uvsens <- ggplot(df_ss, aes(x = UV, y = mean_surv, color = Strain,
   
   # Labels and Titles
   labs(title = "TS559 vs. \u2206AP lyase UV curves",
-       y = "Survivability",
+       y = "% Survival",
        x = bquote(bold('+UV Dose'~('J/m'^'2')))) +
   
   # Axis Scaling and Formatting
   scale_x_continuous(breaks = seq(0, 90, by = 10)) +
   scale_y_continuous(expand = c(0, 0), 
-                     limits = c(0, 1.3), 
-                     breaks = seq(0, 1.3, by = 0.1)) +
+                     limits = c(0, 130), 
+                     breaks = seq(0, 130, by = 20)) +
   
   # Publication Theme and Legend Position
   theme_minimal() +
@@ -76,7 +76,7 @@ ts559_aplyase_uvsens <- ggplot(df_ss, aes(x = UV, y = mean_surv, color = Strain,
     axis.title    = element_text(face = 'bold', size = 18, color = "black"),
     axis.text     = element_text(size = 14, face = 'bold', color = "black"),
     legend.title  = element_blank(), 
-    legend.text   = element_text(face = 'bold', size = 14),
+    legend.text   = element_text(face = 'bold', size = 11),
     legend.position = "right",
     panel.grid.minor = element_blank()
   )
@@ -87,5 +87,5 @@ print(ts559_aplyase_uvsens)
 ggsave("UV_sensitivity/uv_sens_controls/03_output/TS559_APlyase_uvsens.pdf", 
        plot = ts559_aplyase_uvsens, 
        device = cairo_pdf, 
-       width = 12, 
+       width = 16, 
        height = 10)

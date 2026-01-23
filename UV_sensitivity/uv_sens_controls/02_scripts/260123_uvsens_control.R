@@ -47,17 +47,17 @@ uv_control_plot <- df_ss %>%
                      labels = legend_labels) +
   theme_minimal() +
   labs(title = "TS559 mock vs. experimental UV curves",
-       y = "Survivability",
+       y = "% Survival",
        x = bquote(bold('UV'('J/m'^'2'))),
        fill = "Strain") +
   theme(plot.title = element_text(hjust = 0.5)) +
   scale_x_continuous(breaks =c(0,10,20,30,40,50,60,70,80,90)) +
-  scale_y_continuous(expand=c(0, 0), limits=c(0, 1.3), breaks = c(0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3)) +
+  scale_y_continuous(expand=c(0, 0), limits=c(0, 130), breaks = c(0, 20, 40, 60, 80, 100, 120)) +
   theme(plot.title = element_text(family = '', face = 'bold', size = 18),
         axis.title = element_text(family = '', face = 'bold', size = 18),
         axis.text = element_text(family = "", size = 12, face = 'bold', color = "black"),
         legend.title = element_blank(),
-        legend.text = element_text(family = '', face = 'bold', size = 16))
+        legend.text = element_text(family = '', face = 'bold', size = 11))
 
 # Display plot
 print(uv_control_plot)
@@ -66,5 +66,5 @@ print(uv_control_plot)
 ggsave("UV_sensitivity/uv_sens_controls/03_output/mock_vs_plusUV.pdf", 
        plot = uv_control_plot, 
        device = cairo_pdf, 
-       width = 12, 
+       width = 16, 
        height = 10)
