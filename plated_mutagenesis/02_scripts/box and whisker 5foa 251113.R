@@ -1,0 +1,138 @@
+# ==============================================================================
+# Script Name: 5-FOA Survival Assay (5 mM) - Box & Whisker Plot
+# Project: Archaeal NER Manuscript
+# Description: Calculates p-values (Mutants vs. WT) and visualizes survival 
+#              variance in 5-FOA using publication-quality aesthetics.
+# ==============================================================================
+
+library(ggplot2)
+library(tidyverse)
+
+# 1. SETUP ORDER AND COLORS ---------------------------------------------------
+
+# Updated order to include all strains present in the 5-FOA dataset
+strain_order <- c("TS559", "∆Eta", "∆aXPB", "∆aXPD", "∆aXPF", 
+                  "∆HAN", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
+
+strain_colors <- c(
+  "TS559"          = "black", 
+  "∆Eta"           = "plum", 
+  "∆aXPB"          = "darkturquoise", 
+  "∆aXPD"          = "palegreen4", 
+  "∆aXPF"          = "gold1", 
+  "∆HAN"           = "steelblue3", 
+  "∆aRNase J"      = "coral1", 
+  "∆PolB"          = "lightsalmon",
+  "∆AP lyase"      = "mediumpurple4", 
+  "∆5mC RNA Mtase" = "darkolivegreen4"
+)
+
+# 2. DATA LOADING AND STANDARDIZATION -----------------------------------------
+
+# Read the 5-FOA data and normalize names
+df <- read.csv("plated_mutagenesis/01_input/250912_5foa_data.csv") %>%
+  mutate(
+    Strain = stringr::str_trim(Strain),
+    # Recode underscores to spaces for publication labels
+    Strain = dplyr::recode(Strain, 
+                           "∆aRNase_J" = "∆aRNase J",
+                           "∆AP_lyase" = "∆AP lyase",
+                           "∆5mc_RNA_Mtase" = "∆5mC RNA Mtase"),
+    Surv   = as.numeric(Surv)
+  ) %>%
+  drop_na(Strain, Surv) %>%
+  # Enforce the biological factor order
+  mutate(Strain = factor(Strain, levels = strain_order))
+
+# 3. CALCULATE P-VALUES AND SIGNIFICANCE STARS ---------------------------------
+
+ts559_data <- df %>% filter(Strain == "TS559") %>% pull(Surv)
+
+# Perform t-tests vs WT and assign stars
+sig_data <- df %>%
+  filter(Strain != "TS559") %>%
+  group_by(Strain) %>%
+  summarise(
+    p_val = t.test(Surv, ts559_data)$p.value,
+    max_val = max(Surv),
+    .groups = 'drop'
+  ) %>%
+  mutate(
+    stars = case_when(
+      p_val < 0.001 ~ "***",
+      p_val < 0.01  ~ "**",
+      p_val < 0.05  ~ "*",
+      TRUE          ~ "" # Leave blank if not significant
+    ),
+    # Increased offset (50) for stars because data goes up to 1000
+    y_pos = max_val + 50 
+  )
+
+# 4. SUMMARY STATISTICS FOR MEDIAN LABELS -------------------------------------
+
+df_ss <- df %>%
+  group_by(Strain) %>%
+  summarise(median_surv = median(Surv), .groups = 'drop') %>%
+  mutate(
+    label_txt = sprintf("%.0f", median_surv),
+    # Adjusted label positioning for the higher 5-FOA scale
+    label_y = case_when(
+      Strain %in% c("TS559", "∆Eta") ~ median_surv + 50, 
+      Strain %in% c("∆aXPB", "∆aXPD") ~ median_surv + 90,
+      Strain %in% c("∆aXPF") ~ median_surv + 60,
+      TRUE                   ~ median_surv + 30 
+    )
+  )
+
+# 5. VISUALIZATION -------------------------------------------------------------
+
+foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
+  
+  # Boxplot & Jittered biological replicates
+  geom_boxplot(outlier.shape = NA, alpha = 0.5, color = "black", linewidth = 0.8) +
+  geom_jitter(aes(color = Strain), width = 0.15, size = 3, alpha = 0.7) +
+  
+  # Median Labels (Numeric)
+  geom_text(data = df_ss, aes(x = Strain, y = label_y, label = label_txt),
+            size = 7, fontface = "bold", vjust = 0.5, color = "black") +
+  
+  # Significance Stars
+  geom_text(data = sig_data, aes(x = Strain, y = y_pos, label = stars),
+            size = 10, fontface = "bold", color = "black", inherit.aes = FALSE) +
+  
+  # Scales
+  scale_fill_manual(values = strain_colors) +
+  scale_color_manual(values = strain_colors) +
+  # Updated y-scale limits for the 0-1000 range
+  scale_y_continuous(limits = c(0, 1150), breaks = seq(0, 1000, 200), expand = c(0, 0)) +
+  
+  # Labels and Title
+  labs(
+    title = bquote(bold("5-FOA Survival (5 mM) per Million Cells")),
+    subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
+    x = "", 
+    y = "Survival Count"
+  ) +
+  
+  # High-Impact Publication Theme
+  theme_minimal() +
+  theme(
+    plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
+    plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
+    axis.title    = element_text(face = 'bold', size = 28),
+    axis.text     = element_text(size = 20, face = 'bold', color = "black"),
+    axis.text.x   = element_text(angle = 45, hjust = 1),
+    legend.position = "none",
+    panel.border  = element_rect(colour = "black", fill = NA, linewidth = 1.5),
+    panel.grid.minor = element_blank()
+  )
+
+# Display the plot
+print(foa_survival_plot)
+
+# Save as publication-quality PDF
+ggsave("plated_mutagenesis/03_output/5foa_survival_boxplot.pdf", 
+       plot = foa_survival_plot, 
+       device = cairo_pdf, 
+       width = 16, 
+       height = 10)
