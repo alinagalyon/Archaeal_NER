@@ -6,10 +6,9 @@ library(tidyverse)
 library(minpack.lm)
 library(ggtext)
 library(car)
-library(MASS) # Note: MASS conflicts with dplyr::select
+library(MASS) 
 
 # 1. SETUP & DATA CLEANING -----------------------------------------------------
-# (Ensure path is correct for your environment)
 raw <- read.csv("slot_blot_repair/01_input/250924_compiled_repair.csv")
 
 df <- raw %>%
@@ -129,8 +128,7 @@ df_facets <- bind_rows(
   df_ss %>% filter(Strain == "TS559") %>% tidyr::crossing(Facet = mutants)
 ) %>% mutate(Facet = factor(Facet, levels = facet_order), Strain = factor(Strain, levels = strain_order))
 
-# C. NEW: x50 Verticals: Duplicate TS559 x50 line into every mutant facet
-# This ensures only WT and the respective mutant lines appear in each box
+# C.Duplicate TS559 x50 line into every mutant facet
 x50_facets <- bind_rows(
   results %>% dplyr::select(Strain, x50) %>% filter(Strain == "TS559") %>% mutate(Facet = "TS559"),
   results %>% dplyr::select(Strain, x50) %>% filter(Strain != "TS559") %>% mutate(Facet = as.character(Strain)),
@@ -141,10 +139,10 @@ x50_facets <- bind_rows(
 
 # 5. LABELS & AESTHETICS -------------------------------------------------------
 facet_annote <- bind_rows(
-  # Move WT label higher
+  # Move WT label a little higher
   label_data %>% filter(Strain == "TS559") %>% mutate(Facet = "TS559", y_pos = 120),
   
-  # Move Mutant labels lower
+  # Move mutant labels a little lower
   label_data %>% filter(Strain != "TS559") %>% mutate(Facet = as.character(Strain), y_pos = 100),
   
   # Ensure WT line in mutant facets is also higher
@@ -174,7 +172,7 @@ kinetics_plot <- ggplot() +
   # Mean points
   geom_point(data = df_facets, aes(x = Sample, y = mean_int, color = Strain, shape = Strain), size = 3) +
   
-  # UPDATED: x50 Vertical markers (now uses x50_facets)
+  # x50 vertical markers
   geom_vline(
     data = x50_facets, 
     aes(xintercept = x50, color = Strain), 
@@ -188,7 +186,7 @@ kinetics_plot <- ggplot() +
   geom_richtext(data = facet_annote, aes(x = 980, y = y_pos, label = label_html, color = Strain),
                 hjust = 1, vjust = 1, fill = NA, label.color = NA, size = 8, fontface = "bold", show.legend = FALSE) +
   
-  # Scales & Theme
+  # Scales & theme
   scale_color_manual(values = pal, labels = legend_labels) +
   scale_shape_manual(values = c(16, 17, 15, 18, 8, 4), labels = legend_labels) +
   scale_x_continuous(breaks = seq(0, 1000, 200), expand = c(0.02, 0)) +
@@ -210,7 +208,7 @@ kinetics_plot <- ggplot() +
 print(kinetics_plot)
 
 # 6. EXPORT --------------------------------------------------------------------
-# Saving as a high-res PDF for submission
+# Saving as a high-res PDF 
 ggsave("slot_blot_repair/03_output/CPD_Repair_Efficiency_Fitted_Facets.pdf", plot = kinetics_plot, width = 12, height = 10, units = "in", device = cairo_pdf)
 
 ###### Model selection justification ########
@@ -263,7 +261,7 @@ equation_summary <- df_ss %>%
   })
 
 # 2. FORMAT AND SAVE AS PNG ---------------------------------------------------
-# Using ggtexttable for a professional publication look
+# Using ggtexttable
 table_plot <- ggtexttable(equation_summary, 
                           rows = NULL, 
                           theme = ttheme(

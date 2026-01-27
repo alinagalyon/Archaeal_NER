@@ -9,10 +9,10 @@
 # ==============================================================================
 
 # Load required libraries
-library(ggplot2)    # Visualization
-library(dplyr)      # Data manipulation
-library(tidyverse)  # Collection of R packages for data science
-library(ggh4x)      # Extended facets and guide utilities
+library(ggplot2)    
+library(dplyr)      
+library(tidyverse)  
+library(ggh4x)      # For extended facets and guide utilities
 
 # 1. DATA LOADING AND CLEANING -------------------------------------------------
 
@@ -24,7 +24,7 @@ df <- df %>% na.omit()
 
 # 2. DATA AGGREGATION & STATISTICS ---------------------------------------------
 
-# Define the biological order for strains in the analysis
+# Define the order for strains in the analysis
 strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "aRNase_J", "PolB")
 
 df_ss <- df %>% 
@@ -68,7 +68,7 @@ uv_sens_plot <- ggplot(df_facets, aes(x = UV, y = mean_surv, color = Strain, fil
   geom_point(size = 1.5, alpha = 0.8) +
   geom_line() +
   
-  # Add Standard Error (SE) ribbons for confidence intervals
+  # Add Standard error (SE) ribbons for confidence intervals
   geom_ribbon(aes(ymin = LL, ymax = UL), alpha = 0.35, show.legend = FALSE, color = NA) +
   
   # Define (consistent) custom color palette for strains
@@ -83,12 +83,10 @@ uv_sens_plot <- ggplot(df_facets, aes(x = UV, y = mean_surv, color = Strain, fil
                     values = c("black", "darkturquoise", "palegreen4", "gold1", 
                                "steelblue3", "plum", "coral1", "lightsalmon")) +
   
-  # Labeling and Titles
+  # Labeling, titles, theme
   labs(title = "UV Sensitivity: TS559 vs putative ΔNER strains",
        y = "% Survival",
        x = expression(bold("UV Dose (J/m"^"2"*")"))) + 
-  
-  # Formatting Theme
   theme_minimal(base_size = 16) +
   theme(plot.title    = element_text(hjust = 0.5, face = "bold"),
         axis.title    = element_text(face = "bold"),
@@ -97,7 +95,7 @@ uv_sens_plot <- ggplot(df_facets, aes(x = UV, y = mean_surv, color = Strain, fil
         strip.text    = element_text(face = "bold", size = 16),
         panel.border  = element_rect(colour = "black", fill = NA, size = 1)) +
   
-  # Axis Scales
+  # Axis scales
   scale_x_continuous(breaks = seq(0, 90, 10)) +
   scale_y_continuous(breaks = seq(0, 100, 20), limits = c(0, 105)) +
   

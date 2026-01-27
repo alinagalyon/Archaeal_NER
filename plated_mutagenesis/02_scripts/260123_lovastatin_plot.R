@@ -1,8 +1,8 @@
 # ==============================================================================
 # Script Name: Lovastatin Survival Assay - Box & Whisker Plot
 # Project: Archaeal NER Manuscript
-# Description: Calculates p-values (Mutants vs. WT) and visualizes survival 
-#              variance using a publication-quality boxplot.
+# Description: Calculates p-values (Mutants vs. WT) and visualizes (median)  
+#              survival trends and variance using a  boxplot.
 # ==============================================================================
 
 library(ggplot2)
@@ -24,7 +24,7 @@ strain_colors <- c(
   "∆aRNase J" = "coral1", 
   "∆PolB"     = "lightsalmon"
 )
-# Load the data and normalize strain names to ensure they match our factor order
+# Load the data and normalize strain names 
 df <- read.csv("plated_mutagenesis/01_input/250326_lova_data.csv") %>%
   mutate(
     Strain = stringr::str_trim(Strain),
@@ -33,7 +33,6 @@ df <- read.csv("plated_mutagenesis/01_input/250326_lova_data.csv") %>%
     Surv   = as.numeric(Surv)
   ) %>%
   drop_na(Strain, Surv) %>%
-  # THIS LINE ENFORCES THE ORDER
   mutate(Strain = factor(Strain, levels = strain_order))
 
 # 2. CALCULATE P-VALUES AND SIGNIFICANCE STARS ---------------------------------
@@ -78,15 +77,15 @@ df_ss <- df %>%
 # 4. VISUALIZATION -------------------------------------------------------------
 lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   
-  # Boxplot & Jitter
+  # Boxplot & jitter for easy visualization (spreads points out a bit)
   geom_boxplot(outlier.shape = NA, alpha = 0.5, color = "black", linewidth = 0.8) +
   geom_jitter(aes(color = Strain), width = 0.15, size = 3, alpha = 0.7) +
   
-  # Median Labels (Numeric)
+  # Add median labels
   geom_text(data = df_ss, aes(x = Strain, y = label_y, label = label_txt),
             size = 7, fontface = "bold", vjust = 01, color = "black") +
   
-  # Significance Stars (Added layer)
+  # Add significance stars 
   geom_text(data = sig_data, aes(x = Strain, y = y_pos, label = stars),
             size = 8, fontface = "bold", color = "black", inherit.aes = FALSE) +
   
@@ -95,15 +94,13 @@ lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   scale_color_manual(values = strain_colors) +
   scale_y_continuous(limits = c(0, 200), breaks = seq(0, 175, 25), expand = c(0, 0)) +
   
-  # Labels
+  # Labels and theme
   labs(
     title = bquote(bold("Lovastatin Survival (3 \u03BCM) per Million Cells")),
     subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
     x = "", 
     y = "Survival Count"
   ) +
-  
-  # High-Impact Theme
   theme_minimal() +
   theme(
     plot.title    = element_text(face = 'bold', size = 22, hjust = 0.5),

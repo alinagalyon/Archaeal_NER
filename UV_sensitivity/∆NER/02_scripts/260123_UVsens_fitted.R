@@ -51,9 +51,19 @@ facet_order <- c("TS559", mutants)
 
 # 2. MODELING FUNCTIONS --------------------------------------------------------
 
+<<<<<<< HEAD
 f_single <- function(d, A, k, C) A * exp(-k * d) + C
 f_bi     <- function(d, A1, k1, A2, k2, C) A1 * exp(-k1 * d) + A2 * exp(-k2 * d) + C
 
+=======
+# Define single exponential decay
+f_single <- function(d, A, k, C) A * exp(-k * d) + C
+
+# Define bi-exponential Decay (for strains with heterogeneous sensitivity if applicable)
+f_bi     <- function(d, A1, k1, A2, k2, C) A1 * exp(-k1 * d) + A2 * exp(-k2 * d) + C
+
+# Master fitting function: Chooses best model based on AIC
+>>>>>>> 832eb711f0150160c658ba1686bfe38e4972cd0a
 fit_one <- function(dat){
   dat  <- arrange(dat, UV)
   y0   <- dat$mean_surv[1]
@@ -62,16 +72,20 @@ fit_one <- function(dat){
   C0   <- max(min(yend, y0, 100), 0)
   k0   <- 0.02
   
-  # Attempt Single Exponential Fit
+  # Attempt single exponential fit
   m1 <- try(nlsLM(mean_surv ~ f_single(UV, A, k, C),
                   data=dat, start=list(A=A0, k=k0, C=C0),
                   control=nls.lm.control(maxiter=500)), silent=TRUE)
   
-  # Attempt Bi-Exponential Fit
+  # Attempt bi-exponential fit
   m2 <- try(nlsLM(mean_surv ~ f_bi(UV, A1, k1, A2, k2, C),
                   data=dat, start=list(A1=A0*0.6, k1=k0*2, A2=A0*0.4, k2=k0/3, C=C0),
                   control=nls.lm.control(maxiter=500)), silent=TRUE)
   
+<<<<<<< HEAD
+=======
+  # Model selection logic (AIC)
+>>>>>>> 832eb711f0150160c658ba1686bfe38e4972cd0a
   get_aic <- function(f) if(inherits(f, "nls")) AIC(f) else Inf
   
   # CAPTURE BOTH AIC VALUES
@@ -87,7 +101,14 @@ fit_one <- function(dat){
     best <- "single"
   }
   
+<<<<<<< HEAD
   # Generate Prediction Grid
+=======
+  # Capture AIC of the winning model
+  winning_aic <- get_aic(fit)
+  
+  # Generate prediction grid for smooth lines
+>>>>>>> 832eb711f0150160c658ba1686bfe38e4972cd0a
   dmax  <- max(dat$UV, na.rm=TRUE)
   dgrid <- seq(0, max(dmax, 90) * 1.2, length.out=400)
   p <- coef(fit)
@@ -130,6 +151,7 @@ preds_all <- fits_tbl %>% unnest(preds)
 
 # Print summary of models used
 print(fits_tbl %>% select(Strain, LD50, AIC, ModelUsed))
+
 # 3. FACET DATA CONSTRUCTION ---------------------------------------------------
 
 # Duplicate TS559 data into every mutant facet for direct comparison
@@ -156,7 +178,7 @@ LD50_facets <- bind_rows(
 
 # 4. AESTHETICS & PLOT LABELS --------------------------------------------------
 
-# Color and Shape Mappings
+# Color and shape
 pal <- c("TS559"="black", "aXPB"="darkturquoise", "aXPD"="palegreen4", "aXPF"="gold2", 
          "HAN"="steelblue3", "Eta"="plum", "aRNase_J"="coral1", "PolB"="lightsalmon")
 
@@ -181,7 +203,7 @@ labels_facets <- bind_rows(
   tibble(Facet = facet_order[-1], label_html = map_chr(facet_order[-1], ~fmt_html(.x, LD50_map[.x])), y_pos = 80)
 ) %>% mutate(Facet = factor(Facet, levels = facet_order))
 
-# 5. FINAL PUBLICATION-READY FITTED PLOT ---------------------------------------
+# 5. FINAL FITTED PLOT ---------------------------------------
 
 uv_sens_fitted <- ggplot() +
   # 1. Modeled survival curves 
@@ -206,20 +228,18 @@ uv_sens_fitted <- ggplot() +
                 hjust = 1, size = 4, fill = NA, label.color = NA, 
                 inherit.aes = FALSE, fontface = "bold") +
   
-  # 5. Color and Shape Scales
+  # 5. Color and shape Scales
   scale_color_manual(values = pal, breaks = strain_order, labels = legend_labels) +
   scale_shape_manual(values = shape_map, breaks = strain_order, labels = legend_labels) +
   
-  # 6. Axis Scales
+  # 6. Axis scales
   scale_x_continuous(expand = c(0, 0), limits = c(0, 110), breaks = seq(0, 90, 10)) +
   scale_y_continuous(expand = c(0, 0), limits = c(0, 105), breaks = seq(0, 100, 20)) +
   
-  # 7. Labels and Titles
+  # 7. Labels, titles, theme
   labs(title = "UV Sensitivity: TS559 vs putative \u2206NER strains",
        y = "% Survival",
        x = expression(bold("UV Dose (J/m"^2*")"))) +
-  
-  # 8. Unified Formatting Theme
   theme_minimal(base_size = 16) +
   theme(
     legend.position = "none",
@@ -234,7 +254,7 @@ uv_sens_fitted <- ggplot() +
   # 9. Faceting
   facet_wrap(~ Facet, ncol = 2, labeller = labeller(Facet = facet_labels))
 
-# Display the plot
+# Display 
 print(uv_sens_fitted)
 
 # Export
@@ -246,7 +266,12 @@ ggsave("UV_sensitivity/∆NER/03_output/UV_FittedSurvival_Plot.pdf",
 
 ##### Final AIC and LD50 table (supplemental info) #####
 
+<<<<<<< HEAD
 # 1. Prepare the data for the table
+=======
+
+# 1. Prepare data for the table
+>>>>>>> 832eb711f0150160c658ba1686bfe38e4972cd0a
 table_data <- fits_tbl %>%
   select(-preds) %>%
   mutate(
