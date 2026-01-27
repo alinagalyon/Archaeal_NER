@@ -28,10 +28,9 @@ df <- df %>% na.omit()
 strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "aRNase_J", "PolB")
 
 df_ss <- df %>% 
-  # Set Strain as factor to maintain specific plotting order
   mutate(Strain = factor(Strain, levels = strain_order)) %>%
   group_by(UV, Strain) %>% 
-  # Calculate summary stats (Converting survival to percentage)
+  # Calculate summary stats (converting survival to percentage)
   summarise(mean_surv = mean(Avg_surv * 100),
             sd_surv   = sd(Avg_surv * 100),
             n_surv    = n(),
@@ -72,7 +71,7 @@ uv_sens_plot <- ggplot(df_facets, aes(x = UV, y = mean_surv, color = Strain, fil
   # Add Standard Error (SE) ribbons for confidence intervals
   geom_ribbon(aes(ymin = LL, ymax = UL), alpha = 0.35, show.legend = FALSE, color = NA) +
   
-  # Define custom color palette for strains
+  # Define (consistent) custom color palette for strains
   scale_color_manual(
     breaks = strain_order,
     values = c("black", "darkturquoise", "palegreen4", "gold1", 
