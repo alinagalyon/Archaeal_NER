@@ -37,7 +37,7 @@ legend_labels <- c("TS559" = "TS559 (WT)",
 
 ts559_aplyase_uvsens <- ggplot(df_ss, aes(x = UV, y = mean_surv, color = Strain, fill = Strain, shape = Strain)) +
   
-  # Semi-transparent error ribbon (plotted first so it stays in background)
+  # Semi-transparent error ribbon
   geom_ribbon(aes(ymin = LL, ymax = UL), alpha = 0.2, color = NA) +
   
   # Connecting line for the mean values
@@ -47,10 +47,10 @@ ts559_aplyase_uvsens <- ggplot(df_ss, aes(x = UV, y = mean_surv, color = Strain,
   geom_errorbar(aes(ymin = mean_surv - se_surv, ymax = mean_surv + se_surv), 
                 width = 2, linewidth = 0.8) +
   
-  # Mean data points (prominent foreground)
+  # Mean data points
   geom_point(size = 4, alpha = 0.9) +
   
-  # Unified Aesthetics: Colors, Fills, and Shapes merged into one legend
+  # Unified aesthetics
   scale_color_manual(values = c("TS559" = "black", "353" = "seagreen4"),
                      labels = legend_labels) +
   scale_fill_manual(values = c("TS559" = "black", "353" = "seagreen4"),
