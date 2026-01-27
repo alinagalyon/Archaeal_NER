@@ -1,5 +1,5 @@
 # ==============================================================================
-# Script Name: UV Survival Control - TS559 Mock vs. Experimental
+# Script Name: UV Survival Control - TS559 Mock UV treatment vs. Experimental (+UV)
 # Project: Archaeal NER manuscript 2026
 # Description: Survival curves were generated for lamp-on (+UV) and 
 #              lamp-off (–UV) conditions to ensure that the drop in survivability 
