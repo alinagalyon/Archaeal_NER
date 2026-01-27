@@ -1,8 +1,8 @@
 # ==============================================================================
 # Script Name: 5-FOA Survival Assay (5 mM) - Box & Whisker Plot
 # Project: Archaeal NER Manuscript
-# Description: Calculates p-values (Mutants vs. WT) and visualizes survival 
-#              variance in 5-FOA using publication-quality aesthetics.
+# Description: Calculates p-values (Mutants vs. TS559) and visualizes median survival 
+#              and variance in 5 mM 5-FOA. 
 # ==============================================================================
 
 library(ggplot2)
@@ -10,7 +10,7 @@ library(tidyverse)
 
 # 1. SETUP ORDER AND COLORS ---------------------------------------------------
 
-# Updated order to include all strains present in the 5-FOA dataset
+# Manually set strain order and colors
 strain_order <- c("TS559", "∆Eta", "∆aXPB", "∆aXPD", "∆aXPF", 
                   "∆HAN", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
 
@@ -33,7 +33,7 @@ strain_colors <- c(
 df <- read.csv("plated_mutagenesis/01_input/250912_5foa_data.csv") %>%
   mutate(
     Strain = stringr::str_trim(Strain),
-    # Recode underscores to spaces for publication labels
+    # Recode underscores to spaces
     Strain = dplyr::recode(Strain, 
                            "∆aRNase_J" = "∆aRNase J",
                            "∆AP_lyase" = "∆AP lyase",
@@ -41,7 +41,6 @@ df <- read.csv("plated_mutagenesis/01_input/250912_5foa_data.csv") %>%
     Surv   = as.numeric(Surv)
   ) %>%
   drop_na(Strain, Surv) %>%
-  # Enforce the biological factor order
   mutate(Strain = factor(Strain, levels = strain_order))
 
 # 3. CALCULATE P-VALUES AND SIGNIFICANCE STARS ---------------------------------
@@ -64,7 +63,7 @@ sig_data <- df %>%
       p_val < 0.05  ~ "*",
       TRUE          ~ "" # Leave blank if not significant
     ),
-    # Increased offset (50) for stars because data goes up to 1000
+    # Increase offset (50) for stars because data goes up to 1000
     y_pos = max_val + 50 
   )
 
@@ -88,15 +87,15 @@ df_ss <- df %>%
 
 foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   
-  # Boxplot & Jittered biological replicates
+  # Boxplot & jittered biological replicates
   geom_boxplot(outlier.shape = NA, alpha = 0.5, color = "black", linewidth = 0.8) +
   geom_jitter(aes(color = Strain), width = 0.15, size = 3, alpha = 0.7) +
   
-  # Median Labels (Numeric)
+  # Add median labels 
   geom_text(data = df_ss, aes(x = Strain, y = label_y, label = label_txt),
             size = 7, fontface = "bold", vjust = 0.5, color = "black") +
   
-  # Significance Stars
+  # Add significance stars
   geom_text(data = sig_data, aes(x = Strain, y = y_pos, label = stars),
             size = 10, fontface = "bold", color = "black", inherit.aes = FALSE) +
   
@@ -106,15 +105,13 @@ foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   # Updated y-scale limits for the 0-1000 range
   scale_y_continuous(limits = c(0, 1150), breaks = seq(0, 1000, 200), expand = c(0, 0)) +
   
-  # Labels and Title
+  # Labels, title, & theme
   labs(
     title = bquote(bold("5-FOA Survival (5 mM) per Million Cells")),
     subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
     x = "", 
     y = "Survival Count"
   ) +
-  
-  # High-Impact Publication Theme
   theme_minimal() +
   theme(
     plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
@@ -127,7 +124,7 @@ foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
     panel.grid.minor = element_blank()
   )
 
-# Display the plot
+# Display
 print(foa_survival_plot)
 
 # Save as publication-quality PDF
