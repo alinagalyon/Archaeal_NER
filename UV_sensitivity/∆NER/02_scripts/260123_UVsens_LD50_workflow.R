@@ -23,7 +23,7 @@ library(tibble)
 # 2. DATA INITIALIZATION -------------------------------------------------------
 df <- read_csv("UV_sensitivity/∆NER/01_input/250923_compiled_uvsurvival_NER.csv") %>% na.omit()
 
-# Standard Strain Order & Color Palette
+# Standard strain rrder & color palette
 strain_order <- c("TS559","aXPB","aXPD","aXPF","HAN","Eta","aRNase_J","PolB")
 pal <- c(
   "TS559"    = "black",
@@ -36,7 +36,7 @@ pal <- c(
   "PolB"     = "lightsalmon"
 )
 
-# Summary Stats for fitting
+# Summary stats for fitting
 df_ss <- df %>% 
   mutate(Strain = factor(Strain, levels = strain_order)) %>%
   group_by(UV, Strain) %>% 
@@ -61,13 +61,13 @@ fit_one <- function(dat, n_boot = 500) {
   fit <- if (get_aic(m2) + 2 < get_aic(m1)) m2 else m1
   best <- if (identical(fit, m2)) "bi" else "single"
   
-  # Point Estimate
+  # Point estimate
   par_hat <- coef(fit)
   f_root  <- function(x, p) if(best=="bi") f_bi(x, p[1], p[2], p[3], p[4], p[5])-50 else f_single(x, p[1], p[2], p[3])-50
   LD50    <- try(uniroot(function(x) f_root(x, par_hat), c(0, 500))$root, silent = TRUE)
   LD50    <- if(inherits(LD50, "try-error")) NA_real_ else as.numeric(LD50)
   
-  # SE Calculation
+  # SE calculation
   SE <- NA_real_
   if (!is.na(LD50)) {
     V <- try(vcov(fit), silent = TRUE)
@@ -96,7 +96,7 @@ results <- df_ss %>% group_by(Strain) %>% group_map(~{
 }) %>% bind_rows()
 
 # 4. MANUAL ADJUSTMENTS & STATS ------------------------------------------------
-# Force HAN to use Single Exponential stats to avoid inflated SE
+# Force HAN to use Single Exponential stats to avoid inflated SE from bi model
 results <- results %>%
   mutate(
     # Replacing SE values with that of single exp fit
@@ -106,7 +106,7 @@ results <- results %>%
     )
   )
 
-# Calculate Stats vs TS559 (Wald z-test)
+# Calculate stats vs TS559 (Wald z-test)
 ts_ref <- results %>% filter(Strain == "TS559")
 ld_ts  <- ts_ref$LD50
 se_ts  <- ts_ref$SE
