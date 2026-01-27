@@ -35,7 +35,7 @@ mutants <- setdiff(levels(df$Strain), "TS559")
 facet_order <- c("TS559", mutants)
 
 # 3. FACET DATA CONSTRUCTION ---------------------------------------------------
-# This logic ensures TS559 appears in every mutant's comparison panel
+# Ensure TS559 appears in every mutant's comparison panel
 df_facets <- bind_rows(
   df_ss %>% filter(Strain == "TS559") %>% mutate(Facet = "TS559"),
   df_ss %>% filter(Strain != "TS559") %>% mutate(Facet = as.character(Strain)),
@@ -57,7 +57,6 @@ df_facets_raw <- bind_rows(
   )
 
 # 4. AESTHETICS (COLORS, SHAPES, LABELS) ---------------------------------------
-# Use expressions for proper Delta symbol rendering
 facet_labels <- setNames(
   c("Wild-type (TS559)", paste0("TS559 vs. \u0394", mutants)),
   facet_order
@@ -81,13 +80,13 @@ legend_labels <- c("TS559" = "TS559",
 
 # 5. VISUALIZATION -------------------------------------------------------------
 raw_repair_plot <- ggplot() +
-  # Replicate points (Lower Alpha to emphasize means)
+  # Individual replicate points
   geom_point(
     data = df_facets_raw,
     aes(x = Sample, y = Intensity, color = Strain, shape = Strain),
     size = 2.5, alpha = 0.3
   ) +
-  # Mean points and lines
+  # Add mean points and lines
   geom_line(
     data = df_facets,
     aes(x = Sample, y = mean_int, color = Strain, group = Strain),
@@ -108,13 +107,12 @@ raw_repair_plot <- ggplot() +
   scale_shape_manual(values = c(16, 17, 15, 18, 8, 4), labels = legend_labels) +
   scale_x_continuous(breaks = c(0, 120, 240, 480, 720)) +
   scale_y_continuous(breaks = seq(0, 120, 20), limits = c(0, 125), expand = c(0, 2)) +
-  # Labels
+  # Labels & theme
   labs(
     title = "Genomic CPD Repair Efficiency in TS559 and ∆NER strains",
     y = expression(bold("Blot Intensity (% of t"[0]*")")),
     x = "Repair Time (minutes)"
   ) +
-  # Professional Theme
   theme_bw() + # Using theme_bw for panel borders
   theme(
     plot.title    = element_text(hjust = 0.5, face = "bold", size = 22, margin = margin(b=15)),
@@ -134,6 +132,6 @@ raw_repair_plot <- ggplot() +
 print(raw_repair_plot)
 
 # 6. EXPORT --------------------------------------------------------------------
-# Saving as a high-res PDF for submission
+# Saving as a high-res PDF
 ggsave("slot_blot_repair/03_output/CPD_Repair_Efficiency_Raw_Facets.pdf", plot = raw_repair_plot, width = 12, height = 10, units = "in", device = cairo_pdf)
 
