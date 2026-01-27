@@ -23,8 +23,8 @@ library(tidyr)
 library(minpack.lm) # For Levenberg-Marquardt non-linear least squares
 library(ggtext)     # For rendering HTML/Markdown in plot labels
 library(purrr)
-library(gt)         # For publication-ready tables
-library(webshot2)   # To save gt tables as images
+library(gt)         
+library(webshot2)   
 
 # 1. DATA INITIALIZATION -------------------------------------------------------
 
@@ -54,7 +54,7 @@ facet_order <- c("TS559", mutants)
 # Define Single Exponential Decay
 f_single <- function(d, A, k, C) A * exp(-k * d) + C
 
-# Define Bi-Exponential Decay (for strains with heterogeneous sensitivity)
+# Define Bi-Exponential Decay (for strains with heterogeneous sensitivity if applicable)
 f_bi     <- function(d, A1, k1, A2, k2, C) A1 * exp(-k1 * d) + A2 * exp(-k2 * d) + C
 
 # Master Fitting Function: Chooses best model based on AIC
@@ -132,7 +132,7 @@ fits_tbl <- df_ss %>%
 # Unnest predictions for plotting
 preds_all <- fits_tbl %>% unnest(preds)
 
-# QUICK CHECK: Print summary of models used
+# Print summary of models used
 print(fits_tbl %>% select(Strain, LD50, AIC, ModelUsed))
 # 3. FACET DATA CONSTRUCTION ---------------------------------------------------
 
@@ -188,33 +188,33 @@ labels_facets <- bind_rows(
 # 5. FINAL PUBLICATION-READY FITTED PLOT ---------------------------------------
 
 uv_sens_fitted <- ggplot() +
-  # 1. Modeled survival curves (Thicker lines for clarity)
+  # 1. Modeled survival curves 
   geom_line(data = preds_facets, 
             aes(x = UV, y = y, color = Strain, group = Strain), 
             linewidth = 1.4) +
   
-  # 2. Actual mean data points (Matching the bold style)
+  # 2. Actual mean data points
   geom_point(data = means_facets, 
              aes(x = UV, y = mean_surv, color = Strain, shape = Strain), 
              size = 3.5, stroke = 1.2) +
   
-  # 3. LD50 reference lines (Horizontal 50% line and vertical dose lines)
+  # 3. LD50 reference lines
   geom_hline(yintercept = 50, linetype = "dashed", alpha = 0.5) +
   geom_vline(data = LD50_facets %>% filter(!is.na(LD50)), 
              aes(xintercept = LD50, color = Strain), 
              linetype = "dashed", linewidth = 0.8, show.legend = FALSE) +
   
-  # 4. Text annotations for LD50 values (rendered via ggtext)
+  # 4. Text annotations for LD50 values
   geom_richtext(data = labels_facets, 
                 aes(x = 100, y = y_pos, label = label_html),
                 hjust = 1, size = 4, fill = NA, label.color = NA, 
                 inherit.aes = FALSE, fontface = "bold") +
   
-  # 5. Color and Shape Scales (Using your specific palette)
+  # 5. Color and Shape Scales
   scale_color_manual(values = pal, breaks = strain_order, labels = legend_labels) +
   scale_shape_manual(values = shape_map, breaks = strain_order, labels = legend_labels) +
   
-  # 6. Axis Scales (Using the 0-90, 10-step formatting)
+  # 6. Axis Scales
   scale_x_continuous(expand = c(0, 0), limits = c(0, 110), breaks = seq(0, 90, 10)) +
   scale_y_continuous(expand = c(0, 0), limits = c(0, 105), breaks = seq(0, 100, 20)) +
   
@@ -241,20 +241,19 @@ uv_sens_fitted <- ggplot() +
 # Display the plot
 print(uv_sens_fitted)
 
+# Export
 ggsave("UV_sensitivity/∆NER/03_output/UV_FittedSurvival_Plot.pdf", 
         plot = uv_sens_fitted, 
         device = cairo_pdf, 
         width = 16, 
         height = 14)
 
-##### Final AIC and LD50 table #####
+##### Final AIC and LD50 table (supplemental info) #####
 
 
 # 1. Prepare the data for the table
 table_data <- fits_tbl %>%
-  # Remove the nested list column so we can display the data
   select(-preds) %>%
-  # Make the names look like they will in the paper
   mutate(
     Strain = case_match(
       Strain,
@@ -268,16 +267,14 @@ table_data <- fits_tbl %>%
       "PolB"  ~ "ΔPolB",
       .default = as.character(Strain)
     ),
-    # Capitalize model types for professional look
     ModelUsed = ifelse(ModelUsed == "bi", "Bi-exponential", "Single Exponential")
   ) %>%
-  # Round numbers to publication standards (1 decimal for LD50/AIC)
   mutate(
     LD50 = round(LD50, 1),
     AIC  = round(AIC, 1)
   )
 
-# 2. Create a professional table object
+# 2. Create table object
 pub_table <- table_data %>%
   gt() %>%
   tab_header(
@@ -298,14 +295,14 @@ pub_table <- table_data %>%
     locations = cells_column_labels()
   )
 
-# 3. View the table in the RStudio Viewer
+# 3. View table 
 print(pub_table)
 
-# 4. EXPORT OPTIONS ------------------------------------------------------------
+# 4. EXPORT ------------------------------------------------------------
 
-# Export to CSV (Standard Supplemental Data)
+# Export to CSV (Supplemental Data)
 write.csv(table_data, "UV_sensitivity/∆NER/03_output/UV_Sensitivity_Results_Table.csv", row.names = FALSE)
 
-# Export to PNG for quick insertion into slides
+# Export to PNG 
 
 gtsave(pub_table, "UV_sensitivity/∆NER/03_output/Table_1_UV_Sensitivity.png")
