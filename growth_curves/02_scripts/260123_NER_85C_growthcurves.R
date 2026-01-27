@@ -1,8 +1,8 @@
 # ==============================================================================
 # Script Name: Archaeal Growth Curves at 85°C
 # Project: Archaeal NER Manuscript
-# Description: Processes OD600 growth data for TS559 and mutant strains.
-#              Generates a publication-quality growth curve with SE ribbons.
+# Description: Processes OD600 growth data for TS559 and mutant (∆NER) strains.
+#              Generates a growth curve with SE ribbons.
 # ==============================================================================
 
 library(ggplot2)
@@ -27,7 +27,7 @@ df_ss <- df %>%
     LL      = mean_OD - se_OD,
     .groups = 'drop'
   ) %>%
-  # This line locks in the order for the legend and plotting
+  #lock in the order for the legend and plotting
   mutate(Strain = factor(Strain, levels = strain_order))
 
 # 3. VISUALIZATION -------------------------------------------------------------
@@ -47,13 +47,13 @@ legend_labels <- c(
 # 2. Plotting
 growth_plot <- ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Strain, fill = Strain, group = Strain)) +
   
-  # SE Ribbons from your summary stats
+  # SE ribbons from summary stats
   geom_ribbon(aes(ymin = LL, ymax = UL), alpha = 0.05, show.legend = FALSE, color = NA) +
   
-  # Smoothed lines with 95% CI (se = TRUE) as requested
+  # Smoothed lines with 95% CI 
   geom_smooth(aes(y = mean_OD), se = TRUE, level = 0.95, na.rm = TRUE, linewidth = 1) +
   
-  # Manual Color & Fill Scales
+  # Manual color & fill scales (consistent)
   scale_color_manual(values = c("black", "darkturquoise", "palegreen2", "plum", 
                                 "steelblue3", "gold1", "lightsalmon", "coral1"),
                      breaks = strain_order,
@@ -62,20 +62,16 @@ growth_plot <- ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Strain, fill = S
                                "steelblue3", "gold1", "lightsalmon", "coral1"),
                     breaks = strain_order,
                     labels = legend_labels) +
-  
-  # Axis Scaling & Breaks (Matching your specific inputs)
   scale_x_continuous(breaks = 0:14) +
   scale_y_continuous(breaks = c(0.01, 0.1, 1.0, 1.5), 
                      limits = c(0.01, 1.7), 
                      expand = c(0,0),
                      minor_breaks = c(0.05, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)) +
   
-  # Titles and Labels
+  # Titles and labels
   labs(title = "Deletion of archaeal putative NER genes\nresults in impaired growth",
        y = expression(bold("OD"["600"])),
        x = bquote(bold('Hour'))) +
-  
-  # Theme: Large Bold Publication Style
   theme_minimal() +
   theme(
     plot.title    = element_text(face = 'bold', size = 30, hjust = 0.5),
