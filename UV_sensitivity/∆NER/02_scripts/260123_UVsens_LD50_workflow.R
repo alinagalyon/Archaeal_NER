@@ -128,7 +128,7 @@ results <- results %>%
   )
 
 # 5. VISUALIZATION -------------------------------------------------------------
-# Clean labels (Replace underscore with space and add Delta)
+# Clean labels
 clean_labels <- setNames(
   c("TS559", paste0("\u2206", gsub("_", " ", strain_order[-1]))),
   strain_order
