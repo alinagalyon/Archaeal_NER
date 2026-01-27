@@ -277,7 +277,7 @@ table_plot <- ggtexttable(equation_summary,
                    size = 9, face = "italic")
 
 # Save the table
-ggsave("Repair_Equations_Table.png", plot = table_plot, width = 11, height = 5, dpi = 300)
+ggsave("slot_blot_repair/03_output/Repair_Equations_Table.png", plot = table_plot, width = 11, height = 5, dpi = 300)
 
 # View the table
 print(equation_summary)

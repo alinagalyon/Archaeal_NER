@@ -51,13 +51,9 @@ facet_order <- c("TS559", mutants)
 
 # 2. MODELING FUNCTIONS --------------------------------------------------------
 
-# Define Single Exponential Decay
 f_single <- function(d, A, k, C) A * exp(-k * d) + C
-
-# Define Bi-Exponential Decay (for strains with heterogeneous sensitivity if applicable)
 f_bi     <- function(d, A1, k1, A2, k2, C) A1 * exp(-k1 * d) + A2 * exp(-k2 * d) + C
 
-# Master Fitting Function: Chooses best model based on AIC
 fit_one <- function(dat){
   dat  <- arrange(dat, UV)
   y0   <- dat$mean_surv[1]
@@ -76,11 +72,14 @@ fit_one <- function(dat){
                   data=dat, start=list(A1=A0*0.6, k1=k0*2, A2=A0*0.4, k2=k0/3, C=C0),
                   control=nls.lm.control(maxiter=500)), silent=TRUE)
   
-  # Model Selection Logic (AIC)
   get_aic <- function(f) if(inherits(f, "nls")) AIC(f) else Inf
   
-  # Apply parsimony rule: Only use bi-exp if AIC is at least 2 points better
-  if (get_aic(m2) + 2 < get_aic(m1)) {
+  # CAPTURE BOTH AIC VALUES
+  aic_single <- get_aic(m1)
+  aic_bi     <- get_aic(m2)
+  
+  # Model Selection Logic (Parsimony rule: Bi-exp must be > 2 points better)
+  if (aic_bi + 2 < aic_single) {
     fit  <- m2
     best <- "bi"
   } else {
@@ -88,21 +87,18 @@ fit_one <- function(dat){
     best <- "single"
   }
   
-  # Capture the AIC of the winning model
-  winning_aic <- get_aic(fit)
-  
-  # Generate Prediction Grid for smooth lines
+  # Generate Prediction Grid
   dmax  <- max(dat$UV, na.rm=TRUE)
   dgrid <- seq(0, max(dmax, 90) * 1.2, length.out=400)
-  
   p <- coef(fit)
+  
   preds <- if (best == "bi") {
     tibble(UV=dgrid, y=f_bi(dgrid, p["A1"], p["k1"], p["A2"], p["k2"], p["C"]))
   } else {
     tibble(UV=dgrid, y=f_single(dgrid, p["A"], p["k"], p["C"]))
   }
   
-  # Solve for LD50: The dose (UV) where survival (y) = 50%
+  # Solve for LD50
   f_root <- function(x){
     if (best == "bi") { f_bi(x, p["A1"], p["k1"], p["A2"], p["k2"], p["C"]) - 50 }
     else              { f_single(x, p["A"], p["k"], p["C"]) - 50 }
@@ -111,21 +107,21 @@ fit_one <- function(dat){
   LD50_val <- try(uniroot(f_root, interval=c(0, max(dmax, 90) * 5))$root, silent=TRUE)
   LD50_val <- if (inherits(LD50_val, "try-error")) NA_real_ else as.numeric(LD50_val)
   
-  # Return everything as a list
-  list(preds = preds, LD50 = LD50_val, aic = winning_aic, model_type = best)
+  list(preds = preds, LD50 = LD50_val, aic_s = aic_single, aic_b = aic_bi, model_type = best)
 }
 
-# Run modeling across all strains and store results in a tidy table
+# Run modeling and capture results
 fits_tbl <- df_ss %>%
   group_by(Strain) %>%
   group_map(~{
     res <- fit_one(.x)
     tibble(
-      Strain = .y$Strain, 
-      LD50 = res$LD50, 
-      AIC = res$aic,             # Captured for publication
-      ModelUsed = res$model_type, # Captured for publication
-      preds = list(res$preds)
+      Strain    = .y$Strain, 
+      LD50      = res$LD50, 
+      AIC_Single = res$aic_s, # Captured both
+      AIC_Bi     = res$aic_b, # Captured both
+      ModelUsed = res$model_type,
+      preds     = list(res$preds)
     )
   }) %>% bind_rows()
 
@@ -250,7 +246,6 @@ ggsave("UV_sensitivity/∆NER/03_output/UV_FittedSurvival_Plot.pdf",
 
 ##### Final AIC and LD50 table (supplemental info) #####
 
-
 # 1. Prepare the data for the table
 table_data <- fits_tbl %>%
   select(-preds) %>%
@@ -270,11 +265,12 @@ table_data <- fits_tbl %>%
     ModelUsed = ifelse(ModelUsed == "bi", "Bi-exponential", "Single Exponential")
   ) %>%
   mutate(
-    LD50 = round(LD50, 1),
-    AIC  = round(AIC, 1)
+    LD50       = round(LD50, 1),
+    AIC_Single = round(AIC_Single, 1),
+    AIC_Bi     = round(AIC_Bi, 1)
   )
 
-# 2. Create table object
+# 2. Create table object with both AIC columns
 pub_table <- table_data %>%
   gt() %>%
   tab_header(
@@ -282,27 +278,20 @@ pub_table <- table_data %>%
     subtitle = "Calculated LD50 values and AIC-based model fitting results"
   ) %>%
   cols_label(
-    Strain = "Tko Strain",
-    LD50 = html("LD<sub>50</sub> (J/m<sup>2</sup>)"),
-    AIC = "AIC Score",
-    ModelUsed = "Selected Fitting Model"
+    Strain     = "Tko Strain",
+    LD50       = html("LD<sub>50</sub> (J/m<sup>2</sup>)"),
+    AIC_Single = "AIC (Single-Exp)",
+    AIC_Bi     = "AIC (Bi-Exp)",
+    ModelUsed  = "Selected Model"
   ) %>%
   tab_source_note(
-    source_note = "Model selection performed via AIC; Bi-exponential selected if ΔAIC > 2."
+    source_note = "Model selection performed via AIC; Bi-exponential selected only if Delta AIC > 2."
   ) %>%
   tab_style(
     style = cell_text(weight = "bold"),
     locations = cells_column_labels()
   )
 
-# 3. View table 
+# 3. View and Export
 print(pub_table)
-
-# 4. EXPORT ------------------------------------------------------------
-
-# Export to CSV (Supplemental Data)
-write.csv(table_data, "UV_sensitivity/∆NER/03_output/UV_Sensitivity_Results_Table.csv", row.names = FALSE)
-
-# Export to PNG 
-
 gtsave(pub_table, "UV_sensitivity/∆NER/03_output/Table_1_UV_Sensitivity.png")

@@ -11,16 +11,16 @@ library(tidyverse)
 # 1. SETUP ORDER AND COLORS ---------------------------------------------------
 
 # Updated order to include all strains present in the 5-FOA dataset
-strain_order <- c("TS559", "∆Eta", "∆aXPB", "∆aXPD", "∆aXPF", 
-                  "∆HAN", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
+strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", 
+                  "∆HAN", "∆Eta", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
 
 strain_colors <- c(
   "TS559"          = "black", 
-  "∆Eta"           = "plum", 
   "∆aXPB"          = "darkturquoise", 
   "∆aXPD"          = "palegreen4", 
   "∆aXPF"          = "gold1", 
   "∆HAN"           = "steelblue3", 
+  "∆Eta"           = "plum",
   "∆aRNase J"      = "coral1", 
   "∆PolB"          = "lightsalmon",
   "∆AP lyase"      = "mediumpurple4", 

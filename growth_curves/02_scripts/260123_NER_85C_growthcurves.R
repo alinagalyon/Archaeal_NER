@@ -14,7 +14,7 @@ df <- read.csv("growth_curves/01_input/85C_growth_curves.csv") %>%
 
 # 2. DATA AGGREGATION & STATISTICS ---------------------------------------------
 #Define strain order for legend labels
-strain_order <- c("TS559", "aXPB", "aXPD", "Eta", "HAN", "Hef", "PolB", "aRNase_J")
+strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "PolB", "aRNase_J")
 
 df_ss <- df %>% 
   group_by(Strain, Hour) %>% 
@@ -37,9 +37,9 @@ legend_labels <- c(
   "TS559"    = "TS559 (WT)",
   "aXPB"     = "\u2206aXPB",
   "aXPD"     = "\u2206aXPD",
-  "Eta"      = "\u2206Eta",
+  "aXPF"      = "\u2206aXPF",
   "HAN"      = "\u2206HAN",
-  "Hef"      = "\u2206Hef",
+  "Eta"      = "\u2206Eta",
   "PolB"     = "\u2206PolB",
   "aRNase_J" = "\u2206aRNase J"
 )
@@ -54,12 +54,12 @@ growth_plot <- ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Strain, fill = S
   geom_smooth(aes(y = mean_OD), se = TRUE, level = 0.95, na.rm = TRUE, linewidth = 1) +
   
   # Manual Color & Fill Scales
-  scale_color_manual(values = c("black", "darkturquoise", "palegreen2", "plum", 
-                                "steelblue3", "gold1", "lightsalmon", "coral1"),
+  scale_color_manual(values = c("black", "darkturquoise", "palegreen2", "gold1", 
+                                "steelblue3", "plum", "lightsalmon", "coral1"),
                      breaks = strain_order,
                      labels = legend_labels) +
-  scale_fill_manual(values = c("black", "darkturquoise", "palegreen2", "plum", 
-                               "steelblue3", "gold1", "lightsalmon", "coral1"),
+  scale_fill_manual(values = c("black", "darkturquoise", "palegreen2", "gold1", 
+                               "steelblue3", "plum", "lightsalmon", "coral1"),
                     breaks = strain_order,
                     labels = legend_labels) +
   

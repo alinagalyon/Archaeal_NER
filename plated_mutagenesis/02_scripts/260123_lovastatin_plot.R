@@ -11,16 +11,16 @@ library(tidyverse)
 # 1. DATA LOADING AND STANDARDIZATION -----------------------------------------
 
 # Define order and colors:
-strain_order <- c("TS559", "∆Eta", "∆aXPB", "∆aXPD", "∆aXPF", 
-                  "∆HAN", "∆aRNase J", "∆PolB")
+strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", 
+                  "∆HAN","∆Eta", "∆aRNase J", "∆PolB")
 
 strain_colors <- c(
   "TS559"     = "black", 
-  "∆Eta"      = "plum", 
   "∆aXPB"     = "darkturquoise", 
   "∆aXPD"     = "palegreen4", 
   "∆aXPF"     = "gold1", 
-  "∆HAN"      = "steelblue3", 
+  "∆HAN"      = "steelblue3",
+  "∆Eta"      = "plum",
   "∆aRNase J" = "coral1", 
   "∆PolB"     = "lightsalmon"
 )
@@ -68,7 +68,8 @@ df_ss <- df %>%
     # Use Case-When for specific positioning logic
     label_y = case_when(
       # Strains where you want the 1.5x multiplier
-      Strain %in% c("∆aXPB", "∆PolB", "∆aXPD", "∆aXPF", "∆aRNase J") ~ median_surv +6,
+      Strain %in% c("∆aXPB") ~ median_surv +6,
+      Strain %in% c("∆PolB", "∆aXPD", "∆aXPF", "∆aRNase J") ~ median_surv + 8,
       Strain %in% c("TS559") ~ median_surv + 15, 
       TRUE ~ median_surv + 7
     )
@@ -108,7 +109,7 @@ lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
     plot.title    = element_text(face = 'bold', size = 22, hjust = 0.5),
     plot.subtitle = element_text(size = 12, hjust = 0.5, face = "italic"),
     axis.title    = element_text(face = 'bold', size = 24),
-    axis.text     = element_text(size = 16, face = 'bold', color = "black"),
+    axis.text     = element_text(size = 20, face = 'bold', color = "black"),
     axis.text.x   = element_text(angle = 45, hjust = 1),
     legend.position = "none", # Legend hidden because X-axis labels are clear
     panel.border  = element_rect(colour = "black", fill = NA, linewidth = 1.2),
