@@ -32,16 +32,14 @@ df_ss <- df %>%
 # Define clean labels
 legend_labels <- c("no_UV" = "Control (-UV)", "UV" = "Irradiated (+UV)")
 
-uv_growth_plot <- ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Sample, fill = Sample, group = Sample)) +
-<<<<<<< HEAD
- # Smoothed Growth Curves with 95% Confidence Intervals
-=======
+uv_growth_plot <- 
+  ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Sample, fill = Sample, group = Sample)) +
+
   
   # Standard error ribbons (raw stats)
   geom_ribbon(aes(ymin = LL, ymax = UL), alpha = 0.3, color = NA, show.legend = FALSE) +
   
   # Smoothed growth curves with 95% CI
->>>>>>> 832eb711f0150160c658ba1686bfe38e4972cd0a
   geom_smooth(method = "loess", se = TRUE, level = 0.95, linewidth = 1.5, na.rm = TRUE) +
   
   # Aesthetics
