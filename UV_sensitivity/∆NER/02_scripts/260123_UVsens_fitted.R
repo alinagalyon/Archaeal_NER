@@ -51,19 +51,9 @@ facet_order <- c("TS559", mutants)
 
 # 2. MODELING FUNCTIONS --------------------------------------------------------
 
-<<<<<<< HEAD
 f_single <- function(d, A, k, C) A * exp(-k * d) + C
 f_bi     <- function(d, A1, k1, A2, k2, C) A1 * exp(-k1 * d) + A2 * exp(-k2 * d) + C
 
-=======
-# Define single exponential decay
-f_single <- function(d, A, k, C) A * exp(-k * d) + C
-
-# Define bi-exponential Decay (for strains with heterogeneous sensitivity if applicable)
-f_bi     <- function(d, A1, k1, A2, k2, C) A1 * exp(-k1 * d) + A2 * exp(-k2 * d) + C
-
-# Master fitting function: Chooses best model based on AIC
->>>>>>> 832eb711f0150160c658ba1686bfe38e4972cd0a
 fit_one <- function(dat){
   dat  <- arrange(dat, UV)
   y0   <- dat$mean_surv[1]
@@ -72,20 +62,16 @@ fit_one <- function(dat){
   C0   <- max(min(yend, y0, 100), 0)
   k0   <- 0.02
   
-  # Attempt single exponential fit
+  # Attempt Single Exponential Fit
   m1 <- try(nlsLM(mean_surv ~ f_single(UV, A, k, C),
                   data=dat, start=list(A=A0, k=k0, C=C0),
                   control=nls.lm.control(maxiter=500)), silent=TRUE)
   
-  # Attempt bi-exponential fit
+  # Attempt Bi-Exponential Fit
   m2 <- try(nlsLM(mean_surv ~ f_bi(UV, A1, k1, A2, k2, C),
                   data=dat, start=list(A1=A0*0.6, k1=k0*2, A2=A0*0.4, k2=k0/3, C=C0),
                   control=nls.lm.control(maxiter=500)), silent=TRUE)
   
-<<<<<<< HEAD
-=======
-  # Model selection logic (AIC)
->>>>>>> 832eb711f0150160c658ba1686bfe38e4972cd0a
   get_aic <- function(f) if(inherits(f, "nls")) AIC(f) else Inf
   
   # CAPTURE BOTH AIC VALUES
@@ -101,14 +87,7 @@ fit_one <- function(dat){
     best <- "single"
   }
   
-<<<<<<< HEAD
   # Generate Prediction Grid
-=======
-  # Capture AIC of the winning model
-  winning_aic <- get_aic(fit)
-  
-  # Generate prediction grid for smooth lines
->>>>>>> 832eb711f0150160c658ba1686bfe38e4972cd0a
   dmax  <- max(dat$UV, na.rm=TRUE)
   dgrid <- seq(0, max(dmax, 90) * 1.2, length.out=400)
   p <- coef(fit)
@@ -146,11 +125,6 @@ fits_tbl <- df_ss %>%
     )
   }) %>% bind_rows()
 
-# Unnest predictions for plotting
-preds_all <- fits_tbl %>% unnest(preds)
-
-# Print summary of models used
-print(fits_tbl %>% select(Strain, LD50, AIC, ModelUsed))
 
 # 3. FACET DATA CONSTRUCTION ---------------------------------------------------
 
@@ -190,7 +164,7 @@ legend_labels <- c("TS559"="TS559", "aXPB"="\u2206aXPB", "aXPD"="\u2206aXPD", "a
 facet_labels <- setNames(c("TS559", paste0("TS559 vs \u2206", mutants)), facet_order)
 
 # Build HTML Annotations for LD50
-LD50_map <- fits_tbl %>% mutate(Strain=as.character(Strain)) %>% select(Strain, LD50) %>% deframe()
+LD50_map <- fits_tbl %>% dplyr::mutate(Strain=as.character(Strain)) %>% dplyr::select(Strain, LD50) %>% deframe()
 
 fmt_html <- function(strain_key, LD50_val){
   nm <- legend_labels[strain_key]
@@ -266,14 +240,9 @@ ggsave("UV_sensitivity/∆NER/03_output/UV_FittedSurvival_Plot.pdf",
 
 ##### Final AIC and LD50 table (supplemental info) #####
 
-<<<<<<< HEAD
 # 1. Prepare the data for the table
-=======
-
-# 1. Prepare data for the table
->>>>>>> 832eb711f0150160c658ba1686bfe38e4972cd0a
 table_data <- fits_tbl %>%
-  select(-preds) %>%
+  dplyr::select(-preds) %>%
   mutate(
     Strain = case_match(
       Strain,
@@ -316,6 +285,7 @@ pub_table <- table_data %>%
     style = cell_text(weight = "bold"),
     locations = cells_column_labels()
   )
+
 
 # 3. View and Export
 print(pub_table)
