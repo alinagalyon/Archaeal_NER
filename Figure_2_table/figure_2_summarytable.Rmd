@@ -1,0 +1,185 @@
+---
+title: "Figure_2_summarytable"
+author: "Alina"
+date: "2026-02-26"
+output: html_document
+---
+# ==============================================================================
+# Script Name: Figure 2 Summary table of putative Tko NER deletion strains
+# Project: UV Sensitivity Publication
+# Date: 2026-02-26
+# Description: This script summarizes the LD50 values, the time to repair 50% of 
+# CPDs after UV irradiation, the cell count/ survival when plated on 5 mM 5-FOA,
+# and the cell count/ survival when plated on 3 mM lovastatin.
+# ==============================================================================
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# ==============================================================================
+# Helper formatters
+# ==============================================================================
+
+```{r}
+library(dplyr)
+library(stringr)
+library(readr)
+library(kableExtra)
+library(knitr)
+library(tidyverse)
+library(here)
+library(minpack.lm)
+# convert p-value to stars (match your plotting scripts)
+p_to_stars <- function(p) {
+  case_when(
+    is.na(p) ~ "",
+    p < 0.001 ~ "***",
+    p < 0.01  ~ "**",
+    p < 0.05  ~ "*",
+    TRUE ~ ""
+  )
+}
+
+# make a 2-line LaTeX cell: top = value ± SEM, bottom = tiny stars
+fmt_val_sem_stars <- function(val, sem, stars, digits = 1) {
+  if (is.na(val)) return("\\makecell{NA}")
+  top <- sprintf(paste0("%.", digits, "f $\\pm$ %.", digits, "f"), val, sem)
+  if (is.null(stars) || stars == "") {
+    paste0("\\makecell{", top, "}")
+  } else {
+    paste0("\\makecell{", top, " \\\\ \\scriptsize{", stars, "}}")
+  }
+}
+```
+# ==============================================================================
+# Strain metadata
+# ==============================================================================
+
+```{r}
+strain_meta <- tibble::tribble(
+  ~Strain_key,   ~Deletion,     ~Gene_id,
+  "TS559",       "WT",          NA_character_,
+  "∆aXPB",       "ΔaXPB",       "TK0928",
+  "∆aXPD",       "ΔaXPD",       "TK0784",
+  "∆aXPF",       "ΔaXPF",       "TK1021",
+  "∆HAN",        "ΔHAN",        "TK0155",
+  "∆Eta",        "ΔEta",        "TK0566",
+  "∆aRNase J",   "ΔaRNase J",   "TK1469",
+  "∆PolB",       "ΔPolB",       "TK0001",
+  "∆AP lyase",   "∆AP lyase",   "TK0353"
+)
+
+
+```
+
+# ==============================================================================
+#Pull 5-FOA and lovastatin data
+# ==============================================================================
+
+```{r}
+summarise_plating <- function(path_csv, strain_col = "Strain", value_col = "Surv") {
+  df <- readr::read_csv(path_csv, show_col_types = FALSE) %>%
+    dplyr::transmute(
+      Strain_key = stringr::str_trim(.data[[strain_col]]),
+      Surv = as.numeric(.data[[value_col]])
+    ) %>%
+    tidyr::drop_na(Strain_key, Surv)
+
+  ts <- df %>%
+    dplyr::filter(Strain_key == "TS559") %>%
+    dplyr::pull(Surv) %>%
+    stats::na.omit()
+
+  df %>%
+    dplyr::group_by(Strain_key) %>%
+    dplyr::summarise(
+      n    = sum(!is.na(Surv)),
+      mean = mean(Surv, na.rm = TRUE),
+      sem  = stats::sd(Surv, na.rm = TRUE) / sqrt(n),
+      p    = {
+        x <- stats::na.omit(Surv)
+        if (dplyr::first(Strain_key) == "TS559" || length(x) < 2 || length(ts) < 2) {
+          NA_real_
+        } else {
+          tryCatch(stats::t.test(x, ts)$p.value, error = function(e) NA_real_)
+        }
+      },
+      stars = p_to_stars(p),
+      .groups = "drop"
+    )
+}
+
+foa_sum <- summarise_plating(
+  here("plated_mutagenesis", "01_input", "250912_5foa_data.csv")
+)
+
+lova_sum <- summarise_plating(
+  here("plated_mutagenesis", "01_input", "250326_lova_data.csv")
+)
+```
+
+# ==============================================================================
+# Extract x50 CPD repair time per replicate of each strain
+# ==============================================================================
+
+```{r}
+source(here::here("slot_blot_repair", "02_scripts", "260126_fitted_repair_curves.R"))
+
+x50_sum <- results %>%
+  transmute(
+    Strain_key = as.character(Strain),
+    x50 = x50,
+    sem = SE,          # NOTE: this is SE of estimate, not replicate SEM
+    stars = stars
+  )
+```
+
+# Pull LD50 values with SEM 
+
+```{r}
+source("260123_UVsens_fitted.R")
+
+ld50_sum <- fits_tbl %>%
+  transmute(
+    Strain_key = as.character(Strain),
+    LD50 = LD50,
+    sem = NA_real_,
+    stars = ""   # no stats unless you compute them
+  )
+```
+
+# Assemble table and generate PDF
+
+```{r}
+final_tbl <- strain_meta %>%
+  left_join(ld50_sum, by = c("Strain_key")) %>%
+  rename(LD50_val = LD50, LD50_sem = sem, LD50_stars = stars) %>%
+  left_join(x50_sum,  by = "Strain_key") %>%
+  rename(x50_val = x50, x50_sem = sem, x50_stars = stars) %>%
+  left_join(foa_sum,  by = "Strain_key") %>%
+  rename(FOA_mean = mean, FOA_sem = sem, FOA_stars = stars) %>%
+  left_join(lova_sum, by = "Strain_key") %>%
+  rename(Lova_mean = mean, Lova_sem = sem, Lova_stars = stars) %>%
+  mutate(
+    LD50 = fmt_val_sem_stars(LD50_val, LD50_sem, LD50_stars, digits = 1),
+    x50  = fmt_val_sem_stars(x50_val,  x50_sem,  x50_stars,  digits = 0),
+    `5 mM FOA` = fmt_val_sem_stars(FOA_mean,  FOA_sem,  FOA_stars,  digits = 0),
+    `3 mM Lova`= fmt_val_sem_stars(Lova_mean, Lova_sem, Lova_stars, digits = 0)
+  ) %>%
+  select(
+    `Tko strain` = Deletion,
+    `Gene ID` = Gene_id,
+    LD50,
+    x50,
+    `5 mM FOA`,
+    `3 mM Lova`
+  )
+
+kable(final_tbl, format = "latex", booktabs = TRUE, escape = FALSE,
+      caption = "Summary of UV sensitivity, repair kinetics, and plating survival across T. kodakarensis NER strains.") %>%
+  kable_styling(latex_options = c("hold_position", "striped"), font_size = 9) %>%
+  column_spec(1, bold = TRUE)
+```
+```
+```
