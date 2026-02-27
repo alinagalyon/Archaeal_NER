@@ -139,3 +139,39 @@ ggsave("plated_mutagenesis/03_output/5foa_survival_boxplot.pdf",
        device = cairo_pdf, 
        width = 16, 
        height = 10)
+
+# 6. EXPORT STATISTICAL SUMMARY CSV --------------------------------------------
+
+# 1. Calculate Mean and SEM for all strains
+df_stats_foa <- df %>%
+  group_by(Strain) %>%
+  summarise(
+    Avg_Survival = mean(Surv),
+    SEM = sd(Surv) / sqrt(n()),
+    .groups = 'drop'
+  )
+
+# 2. Prepare significance data (including TS559 as "ns")
+# Using dplyr::select to prevent conflicts with MASS
+sig_summary_foa <- sig_data %>%
+  dplyr::select(Strain, p_val, stars) %>%
+  add_row(Strain = factor("TS559", levels = strain_order), p_val = 1, stars = "ns")
+
+# 3. Merge, format, and final selection
+final_csv_foa <- df_stats_foa %>%
+  left_join(sig_summary_foa, by = "Strain") %>%
+  mutate(
+    Avg_Survival = round(Avg_Survival, 2),
+    SEM = round(SEM, 2),
+    p_val = format.pval(p_val, digits = 3),
+    # If stars is empty (p > 0.05), label as ns
+    Significance = if_else(stars == "" | is.na(stars), "ns", stars)
+  ) %>%
+  dplyr::select(Strain, Avg_Survival, SEM, p_val, Significance)
+
+# 4. Save to CSV
+write.csv(final_csv_foa, "plated_mutagenesis/03_output/5foa_survival_stats.csv", row.names = FALSE)
+
+# Preview in console
+print("--- 5-FOA Survival Assay Statistical Summary ---")
+print(final_csv_foa)

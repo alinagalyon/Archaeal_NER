@@ -120,3 +120,35 @@ ggsave("plated_mutagenesis/03_output/lovastatin_survival.pdf",
        device = cairo_pdf, 
        width = 16, 
        height = 10)
+
+# 5. EXPORT STATISTICAL SUMMARY CSV --------------------------------------------
+
+# Calculate Mean and SEM for all strains
+df_stats <- df %>%
+  group_by(Strain) %>%
+  summarise(
+    Avg_Survival = mean(Surv),
+    SEM = sd(Surv) / sqrt(n()),
+    .groups = 'drop'
+  )
+
+# Use dplyr::select to avoid the conflict with the MASS package
+sig_summary <- sig_data %>%
+  dplyr::select(Strain, p_val, stars) %>%
+  add_row(Strain = factor("TS559", levels = strain_order), p_val = 1, stars = "ns")
+
+# Merge and Format
+final_csv <- df_stats %>%
+  left_join(sig_summary, by = "Strain") %>%
+  mutate(
+    Avg_Survival = round(Avg_Survival, 2),
+    SEM = round(SEM, 2),
+    p_val = format.pval(p_val, digits = 3),
+    Significance = if_else(stars == "" | is.na(stars), "ns", stars)
+  ) %>%
+  dplyr::select(Strain, Avg_Survival, SEM, p_val, Significance)
+
+# Save to CSV
+write.csv(final_csv, "plated_mutagenesis/03_output/lova_survival_stats.csv", row.names = FALSE)
+
+print(final_csv)

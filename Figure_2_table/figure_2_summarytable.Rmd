@@ -2,7 +2,9 @@
 title: "Figure_2_summarytable"
 author: "Alina"
 date: "2026-02-26"
-output: html_document
+output: 
+  word_document: default
+  html: default
 ---
 # ==============================================================================
 # Script Name: Figure 2 Summary table of putative Tko NER deletion strains
@@ -13,8 +15,14 @@ output: html_document
 # and the cell count/ survival when plated on 3 mM lovastatin.
 # ==============================================================================
 
-```{r setup, include=FALSE}
+```{r}
 knitr::opts_chunk$set(echo = TRUE)
+library(dplyr)
+library(readr)
+library(kableExtra)
+library(knitr)
+library(tidyr)
+library(here)
 ```
 
 # ==============================================================================
@@ -22,44 +30,55 @@ knitr::opts_chunk$set(echo = TRUE)
 # ==============================================================================
 
 ```{r}
-library(dplyr)
-library(stringr)
-library(readr)
-library(kableExtra)
-library(knitr)
-library(tidyverse)
-library(here)
-library(minpack.lm)
-# convert p-value to stars (match your plotting scripts)
-p_to_stars <- function(p) {
-  case_when(
-    is.na(p) ~ "",
-    p < 0.001 ~ "***",
-    p < 0.01  ~ "**",
-    p < 0.05  ~ "*",
-    TRUE ~ ""
-  )
+# Formatter for LaTeX cells: value ± SEM with stars on a new line
+fmt_val_sem_stars <- function(val, sem, stars, digits = 1) {
+  if (is.na(val) || is.null(val)) return("---")
+  
+  # Format as: "Value ± SEM Stars"
+  # Example: "159.6 ± 40.4 ***"
+  sig <- if(is.na(stars) || stars == "" || stars == "ns") "" else paste0(" ", stars)
+  
+  sprintf(paste0("%.", digits, "f ± %.", digits, "f%s"), val, sem, sig)
 }
 
-# make a 2-line LaTeX cell: top = value ± SEM, bottom = tiny stars
-fmt_val_sem_stars <- function(val, sem, stars, digits = 1) {
-  if (is.na(val)) return("\\makecell{NA}")
-  top <- sprintf(paste0("%.", digits, "f $\\pm$ %.", digits, "f"), val, sem)
-  if (is.null(stars) || stars == "") {
-    paste0("\\makecell{", top, "}")
-  } else {
-    paste0("\\makecell{", top, " \\\\ \\scriptsize{", stars, "}}")
-  }
+```
+
+# ==============================================================================
+# Load csv data
+# ==============================================================================
+```{r}
+# UV Sensitivity Data
+uv_data <- read_csv(here("UV_sensitivity", "∆NER", "03_output", "UV_Sensitivity_LD50_Stats.csv"), show_col_types = FALSE)
+
+# CPD Repair Data (x50)
+repair_data <- read_csv(here("slot_blot_repair", "03_output", "Repair_Kinetics_Stats_Summary.csv"), show_col_types = FALSE)
+
+# 5-FOA Plating Data
+foa_data <- read_csv(here("plated_mutagenesis", "03_output", "5foa_survival_stats.csv"), show_col_types = FALSE)
+
+# Lovastatin Plating Data
+lova_data <- read_csv(here("plated_mutagenesis", "03_output", "lova_survival_stats.csv"), show_col_types = FALSE)
+
+# Standardize strain names (removes underscores)
+# Standardize strain names (removes underscores)
+clean_strains <- function(df) {
+  df %>% 
+    dplyr::mutate(Strain = stringr::str_replace_all(Strain, "_", " "))
 }
+
+uv_data     <- clean_strains(uv_data)
+repair_data <- clean_strains(repair_data)
+foa_data    <- clean_strains(foa_data)
+lova_data   <- clean_strains(lova_data)
 ```
 # ==============================================================================
-# Strain metadata
+# Assemble table
 # ==============================================================================
-
 ```{r}
+# Define the backbone with Strain Metadata
 strain_meta <- tibble::tribble(
   ~Strain_key,   ~Deletion,     ~Gene_id,
-  "TS559",       "WT",          NA_character_,
+  "TS559",       "TS559 (parental)", "" ,        
   "∆aXPB",       "ΔaXPB",       "TK0928",
   "∆aXPD",       "ΔaXPD",       "TK0784",
   "∆aXPF",       "ΔaXPF",       "TK1021",
@@ -70,116 +89,47 @@ strain_meta <- tibble::tribble(
   "∆AP lyase",   "∆AP lyase",   "TK0353"
 )
 
-
-```
-
 # ==============================================================================
-#Pull 5-FOA and lovastatin data
+# 2. ASSEMBLE FINAL TABLE
 # ==============================================================================
-
-```{r}
-summarise_plating <- function(path_csv, strain_col = "Strain", value_col = "Surv") {
-  df <- readr::read_csv(path_csv, show_col_types = FALSE) %>%
-    dplyr::transmute(
-      Strain_key = stringr::str_trim(.data[[strain_col]]),
-      Surv = as.numeric(.data[[value_col]])
-    ) %>%
-    tidyr::drop_na(Strain_key, Surv)
-
-  ts <- df %>%
-    dplyr::filter(Strain_key == "TS559") %>%
-    dplyr::pull(Surv) %>%
-    stats::na.omit()
-
-  df %>%
-    dplyr::group_by(Strain_key) %>%
-    dplyr::summarise(
-      n    = sum(!is.na(Surv)),
-      mean = mean(Surv, na.rm = TRUE),
-      sem  = stats::sd(Surv, na.rm = TRUE) / sqrt(n),
-      p    = {
-        x <- stats::na.omit(Surv)
-        if (dplyr::first(Strain_key) == "TS559" || length(x) < 2 || length(ts) < 2) {
-          NA_real_
-        } else {
-          tryCatch(stats::t.test(x, ts)$p.value, error = function(e) NA_real_)
-        }
-      },
-      stars = p_to_stars(p),
-      .groups = "drop"
-    )
-}
-
-foa_sum <- summarise_plating(
-  here("plated_mutagenesis", "01_input", "250912_5foa_data.csv")
-)
-
-lova_sum <- summarise_plating(
-  here("plated_mutagenesis", "01_input", "250326_lova_data.csv")
-)
-```
-
-# ==============================================================================
-# Extract x50 CPD repair time per replicate of each strain
-# ==============================================================================
-
-```{r}
-source(here::here("slot_blot_repair", "02_scripts", "260126_fitted_repair_curves.R"))
-
-x50_sum <- results %>%
-  transmute(
-    Strain_key = as.character(Strain),
-    x50 = x50,
-    sem = SE,          # NOTE: this is SE of estimate, not replicate SEM
-    stars = stars
-  )
-```
-
-# Pull LD50 values with SEM 
-
-```{r}
-source("260123_UVsens_fitted.R")
-
-ld50_sum <- fits_tbl %>%
-  transmute(
-    Strain_key = as.character(Strain),
-    LD50 = LD50,
-    sem = NA_real_,
-    stars = ""   # no stats unless you compute them
-  )
-```
-
-# Assemble table and generate PDF
-
-```{r}
 final_tbl <- strain_meta %>%
-  left_join(ld50_sum, by = c("Strain_key")) %>%
-  rename(LD50_val = LD50, LD50_sem = sem, LD50_stars = stars) %>%
-  left_join(x50_sum,  by = "Strain_key") %>%
-  rename(x50_val = x50, x50_sem = sem, x50_stars = stars) %>%
-  left_join(foa_sum,  by = "Strain_key") %>%
-  rename(FOA_mean = mean, FOA_sem = sem, FOA_stars = stars) %>%
-  left_join(lova_sum, by = "Strain_key") %>%
-  rename(Lova_mean = mean, Lova_sem = sem, Lova_stars = stars) %>%
+  left_join(uv_data, by = c("Strain_key" = "Strain")) %>%
+  rename(uv_val = LD50, uv_sem = SEM, uv_stars = Significance) %>%
+  
+  left_join(repair_data, by = c("Strain_key" = "Strain")) %>%
+  rename(rep_val = LD50, rep_sem = SEM, rep_stars = stars) %>%
+  
+  left_join(foa_data, by = c("Strain_key" = "Strain")) %>%
+  rename(foa_val = Avg_Survival, foa_sem = SEM, foa_stars = Significance) %>%
+  
+  left_join(lova_data, by = c("Strain_key" = "Strain")) %>%
+  rename(lova_val = Avg_Survival, lova_sem = SEM, lova_stars = Significance) %>%
+  
   mutate(
-    LD50 = fmt_val_sem_stars(LD50_val, LD50_sem, LD50_stars, digits = 1),
-    x50  = fmt_val_sem_stars(x50_val,  x50_sem,  x50_stars,  digits = 0),
-    `5 mM FOA` = fmt_val_sem_stars(FOA_mean,  FOA_sem,  FOA_stars,  digits = 0),
-    `3 mM Lova`= fmt_val_sem_stars(Lova_mean, Lova_sem, Lova_stars, digits = 0)
+    `LD50 (J/m²)`      = mapply(fmt_val_sem_stars, uv_val,   uv_sem,   uv_stars,   MoreArgs = list(digits = 1)),
+    `x~50~ (min)`      = mapply(fmt_val_sem_stars, rep_val,  rep_sem,  rep_stars,  MoreArgs = list(digits = 0)),
+    `5 mM 5-FOA`       = mapply(fmt_val_sem_stars, foa_val,  foa_sem,  foa_stars,  MoreArgs = list(digits = 0)),
+    `3 mM Lova`        = mapply(fmt_val_sem_stars, lova_val, lova_sem, lova_stars, MoreArgs = list(digits = 0))
   ) %>%
-  select(
-    `Tko strain` = Deletion,
-    `Gene ID` = Gene_id,
-    LD50,
-    x50,
-    `5 mM FOA`,
+  
+  # Set specific formatting for Tko (italics) and x50 (subscript)
+  dplyr::select(
+    `*Tko* strain` = Deletion, 
+    `Gene ID` = Gene_id, 
+    `LD50 (J/m²)`, 
+    `x~50~ (min)`, 
+    `5 mM 5-FOA`, 
     `3 mM Lova`
   )
 
-kable(final_tbl, format = "latex", booktabs = TRUE, escape = FALSE,
-      caption = "Summary of UV sensitivity, repair kinetics, and plating survival across T. kodakarensis NER strains.") %>%
-  kable_styling(latex_options = c("hold_position", "striped"), font_size = 9) %>%
-  column_spec(1, bold = TRUE)
-```
-```
+# 4. PRINT TABLE
+# Removing 'format = "latex"' makes it work for Word/HTML automatically
+kable(final_tbl, booktabs = TRUE, caption = "Summary of UV sensitivity and survival assays.") %>%
+  kable_styling(full_width = FALSE)
+
+# Change format to "html" to see it in the RStudio Viewer pane
+kable(final_tbl, format = "html", booktabs = TRUE, 
+      caption = "Summary Table Preview") %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), font_size = 12)
+
 ```

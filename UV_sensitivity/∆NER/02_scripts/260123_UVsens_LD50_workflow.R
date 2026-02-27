@@ -24,7 +24,7 @@ library(tibble)
 df <- read_csv("UV_sensitivity/∆NER/01_input/250923_compiled_uvsurvival_NER.csv") %>% na.omit()
 
 # Standard strain rrder & color palette
-strain_order <- c("TS559","aXPB","aXPD","aXPF","HAN","Eta","aRNase_J","PolB")
+strain_order <- c("TS559","aXPB","aXPD","aXPF","HAN","Eta","aRNase_J","PolB", "AP_lyase")
 pal <- c(
   "TS559"    = "black",
   "aXPB"     = "darkturquoise",
@@ -33,7 +33,8 @@ pal <- c(
   "HAN"      = "steelblue3",
   "Eta"      = "plum",
   "aRNase_J" = "coral1",
-  "PolB"     = "lightsalmon"
+  "PolB"     = "lightsalmon",
+  "AP_lyase" = "seagreen4"
 )
 
 # Summary stats for fitting

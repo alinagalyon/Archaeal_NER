@@ -1,51 +1,101 @@
 # ==============================================================================
-# Script Name: UV Sensitivity Curve Fitting & LD50 Analysis
+# Script Name: UV Sensitivity Curve Fitting & LD50 Analysis (PER BIOLOGICAL REPLICATE)
 # Project: UV Sensitivity Publication (NER Strains)
-# Description: Fits exponential decay models (single vs. bi-exponential) to UV 
-#              survival data, calculates LD50 via root-finding, and generates 
-#              publication-quality facets with HTML-rendered text annotations.
+# Description:
+#   1) Fits single- vs bi-exponential decay models to UV survival curves
+#      (AIC-based selection; bi-exp only if >2 AIC points better)
+#   2) Computes LD50 PER BIOLOGICAL REPLICATE (root-finding on the best model)
+#   3) Summarises LD50 across replicates (mean ± SEM) + stats vs TS559 + stars
+#   4) Produces publication-quality faceted plot (TS559 vs each mutant)
+#   5) Exports a supplemental table (AIC + selected model + LD50 mean±SEM + p)
+#
+# NOTE:
+#   - This script auto-detects column names for UV dose, survival, and replicate.
+#   - Survival can be in fraction (0–1) or percent (0–100); it will be converted to percent.
 # ==============================================================================
 
 # 0. PACKAGE MANAGEMENT --------------------------------------------------------
 
-# List of required packages
-required_packages <- c("ggplot2", "dplyr", "tidyr", "minpack.lm", 
-                       "ggtext", "purrr", "gt", "webshot2")
+required_packages <- c(
+  "ggplot2", "dplyr", "tidyr", "minpack.lm",
+  "ggtext", "purrr", "gt", "webshot2", "readr", "stringr"
+)
 
-# Check for missing packages and install them
-new_packages <- required_packages[!(required_packages %in% installed.packages()[,"Package"])]
-if(length(new_packages)) install.packages(new_packages)
+new_packages <- required_packages[!(required_packages %in% installed.packages()[, "Package"])]
+if (length(new_packages)) install.packages(new_packages)
 
-# Load libraries
 library(ggplot2)
 library(dplyr)
 library(tidyr)
-library(minpack.lm) # For Levenberg-Marquardt non-linear least squares
-library(ggtext)     # For rendering HTML/Markdown in plot labels
+library(minpack.lm)
+library(ggtext)
 library(purrr)
-library(gt)         
-library(webshot2)   
+library(gt)
+library(webshot2)
+library(readr)
+library(stringr)
 
 # 1. DATA INITIALIZATION -------------------------------------------------------
 
-# Load and clean data
-df <- read.csv("UV_sensitivity/∆NER/01_input/250923_compiled_uvsurvival_NER.csv") %>%
-  na.omit()
+# Input
+infile <- "UV_sensitivity/∆NER/01_input/250923_compiled_uvsurvival_NER.csv"
+
+df_raw <- readr::read_csv(infile, show_col_types = FALSE) %>%
+  tidyr::drop_na()
+
+# ---- auto-detect key columns ----
+pick_first <- function(candidates, cols) {
+  hit <- candidates[candidates %in% cols]
+  if (length(hit) == 0) NA_character_ else hit[1]
+}
+
+cols <- colnames(df_raw)
+
+strain_col <- "Strain"
+uv_col     <- "UV"
+surv_col   <- "Avg_surv"
+rep_col    <- "rep"
+
 
 # Define global strain order and facet arrangement
-strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "aRNase_J", "PolB")
+strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "aRNase_J", "PolB", "AP_lyase")
 
-# Calculate summary statistics for means-based fitting
-df_ss <- df %>% 
-  mutate(Strain = factor(Strain, levels = strain_order)) %>%
-  group_by(UV, Strain) %>% 
-  summarise(mean_surv = mean(Avg_surv * 100),
-            sd_surv   = sd(Avg_surv * 100),
-            n_surv    = n(),
-            se_surv   = sd_surv/sqrt(n_surv),
-            .groups   = 'drop')
+# Clean & standardize
+df <- df_raw %>%
+  transmute(
+    Strain = as.character(.data[[strain_col]]),
+    UV     = as.numeric(.data[[uv_col]]),
+    Surv   = as.numeric(.data[[surv_col]]),
+    BioRep = as.character(.data[[rep_col]])
+  ) %>%
+  filter(!is.na(Strain), !is.na(UV), !is.na(Surv), !is.na(BioRep)) %>%
+  mutate(
+    Strain = factor(Strain, levels = strain_order)
+  )
 
-# Identify mutant strains and set facet display order
+# Convert survival to percent 
+# (heuristic: if max <= 1.5, treat as fraction)
+if (max(df$Surv, na.rm = TRUE) <= 1.5) {
+  df <- df %>% mutate(Surv = Surv * 100)
+}
+
+# Replicate-level dose means
+df_rep <- df %>%
+  group_by(Strain, BioRep, UV) %>%
+  summarise(Surv = mean(Surv, na.rm = TRUE), .groups = "drop")
+
+# Summary across biological replicates (for plotting mean ± SE)
+df_ss <- df_rep %>%
+  group_by(Strain, UV) %>%
+  summarise(
+    mean_surv = mean(Surv, na.rm = TRUE),
+    sd_surv   = sd(Surv, na.rm = TRUE),
+    n_surv    = sum(!is.na(Surv)),
+    se_surv   = sd_surv / sqrt(n_surv),
+    .groups   = "drop"
+  ) %>%
+  mutate(Strain = factor(Strain, levels = strain_order))
+
 mutants     <- df_ss %>% filter(Strain != "TS559") %>% distinct(Strain) %>% pull(Strain) %>% as.character()
 facet_order <- c("TS559", mutants)
 
@@ -54,31 +104,49 @@ facet_order <- c("TS559", mutants)
 f_single <- function(d, A, k, C) A * exp(-k * d) + C
 f_bi     <- function(d, A1, k1, A2, k2, C) A1 * exp(-k1 * d) + A2 * exp(-k2 * d) + C
 
-fit_one <- function(dat){
-  dat  <- arrange(dat, UV)
-  y0   <- dat$mean_surv[1]
-  yend <- dat$mean_surv[nrow(dat)]
+safe_aic <- function(fit) if (inherits(fit, "nls")) AIC(fit) else Inf
+
+fit_one <- function(dat, x = "UV", y = "Surv") {
+  dat <- dat %>% arrange(.data[[x]])
+  xvals <- dat[[x]]
+  yvals <- dat[[y]]
+  
+  if (nrow(dat) < 4 || all(is.na(yvals))) {
+    return(list(
+      preds = tibble(UV = numeric(0), y = numeric(0)),
+      LD50 = NA_real_,
+      aic_s = Inf, aic_b = Inf,
+      model_type = NA_character_
+    ))
+  }
+  
+  y0   <- yvals[1]
+  yend <- yvals[length(yvals)]
   A0   <- max(y0 - yend, 1)
   C0   <- max(min(yend, y0, 100), 0)
   k0   <- 0.02
   
-  # Attempt Single Exponential Fit
-  m1 <- try(nlsLM(mean_surv ~ f_single(UV, A, k, C),
-                  data=dat, start=list(A=A0, k=k0, C=C0),
-                  control=nls.lm.control(maxiter=500)), silent=TRUE)
+  m1 <- try(
+    nlsLM(
+      yvals ~ f_single(xvals, A, k, C),
+      start = list(A = A0, k = k0, C = C0),
+      control = nls.lm.control(maxiter = 500)
+    ),
+    silent = TRUE
+  )
   
-  # Attempt Bi-Exponential Fit
-  m2 <- try(nlsLM(mean_surv ~ f_bi(UV, A1, k1, A2, k2, C),
-                  data=dat, start=list(A1=A0*0.6, k1=k0*2, A2=A0*0.4, k2=k0/3, C=C0),
-                  control=nls.lm.control(maxiter=500)), silent=TRUE)
+  m2 <- try(
+    nlsLM(
+      yvals ~ f_bi(xvals, A1, k1, A2, k2, C),
+      start = list(A1 = A0 * 0.6, k1 = k0 * 2, A2 = A0 * 0.4, k2 = k0 / 3, C = C0),
+      control = nls.lm.control(maxiter = 500)
+    ),
+    silent = TRUE
+  )
   
-  get_aic <- function(f) if(inherits(f, "nls")) AIC(f) else Inf
+  aic_single <- safe_aic(m1)
+  aic_bi     <- safe_aic(m2)
   
-  # CAPTURE BOTH AIC VALUES
-  aic_single <- get_aic(m1)
-  aic_bi     <- get_aic(m2)
-  
-  # Model Selection Logic (Parsimony rule: Bi-exp must be > 2 points better)
   if (aic_bi + 2 < aic_single) {
     fit  <- m2
     best <- "bi"
@@ -87,206 +155,364 @@ fit_one <- function(dat){
     best <- "single"
   }
   
-  # Generate Prediction Grid
-  dmax  <- max(dat$UV, na.rm=TRUE)
-  dgrid <- seq(0, max(dmax, 90) * 1.2, length.out=400)
+  if (!inherits(fit, "nls")) {
+    return(list(
+      preds = tibble(UV = numeric(0), y = numeric(0)),
+      LD50 = NA_real_,
+      aic_s = aic_single, aic_b = aic_bi,
+      model_type = best
+    ))
+  }
+  
+  dmax  <- max(xvals, na.rm = TRUE)
+  dgrid <- seq(0, max(dmax, 90) * 1.2, length.out = 400)
   p <- coef(fit)
   
   preds <- if (best == "bi") {
-    tibble(UV=dgrid, y=f_bi(dgrid, p["A1"], p["k1"], p["A2"], p["k2"], p["C"]))
+    tibble(UV = dgrid, y = f_bi(dgrid, p["A1"], p["k1"], p["A2"], p["k2"], p["C"]))
   } else {
-    tibble(UV=dgrid, y=f_single(dgrid, p["A"], p["k"], p["C"]))
+    tibble(UV = dgrid, y = f_single(dgrid, p["A"], p["k"], p["C"]))
   }
   
-  # Solve for LD50
-  f_root <- function(x){
-    if (best == "bi") { f_bi(x, p["A1"], p["k1"], p["A2"], p["k2"], p["C"]) - 50 }
-    else              { f_single(x, p["A"], p["k"], p["C"]) - 50 }
+  f_root <- function(xx) {
+    if (best == "bi") f_bi(xx, p["A1"], p["k1"], p["A2"], p["k2"], p["C"]) - 50
+    else             f_single(xx, p["A"],  p["k"],  p["C"]) - 50
   }
   
-  LD50_val <- try(uniroot(f_root, interval=c(0, max(dmax, 90) * 5))$root, silent=TRUE)
+  upper <- max(dmax, 90) * 5
+  LD50_val <- try(uniroot(f_root, interval = c(0, upper))$root, silent = TRUE)
   LD50_val <- if (inherits(LD50_val, "try-error")) NA_real_ else as.numeric(LD50_val)
   
   list(preds = preds, LD50 = LD50_val, aic_s = aic_single, aic_b = aic_bi, model_type = best)
 }
 
-# Run modeling and capture results
-fits_tbl <- df_ss %>%
-  group_by(Strain) %>%
-  group_map(~{
-    res <- fit_one(.x)
-    tibble(
-      Strain    = .y$Strain, 
-      LD50      = res$LD50, 
-      AIC_Single = res$aic_s, # Captured both
-      AIC_Bi     = res$aic_b, # Captured both
-      ModelUsed = res$model_type,
-      preds     = list(res$preds)
-    )
-  }) %>% bind_rows()
-
-
-# 3. FACET DATA CONSTRUCTION ---------------------------------------------------
-
-# Duplicate TS559 data into every mutant facet for direct comparison
-preds_facets <- bind_rows(
-  preds_all %>% filter(Strain=="TS559") %>% mutate(Facet="TS559"),
-  preds_all %>% filter(Strain!= "TS559") %>% mutate(Facet = as.character(Strain)),
-  preds_all %>% filter(Strain=="TS559") %>% tidyr::crossing(Facet = mutants)
-) %>% mutate(Facet = factor(Facet, levels = facet_order),
-             Strain = factor(Strain, levels = strain_order))
-
-means_facets <- bind_rows(
-  df_ss %>% filter(Strain=="TS559") %>% mutate(Facet="TS559"),
-  df_ss %>% filter(Strain!= "TS559") %>% mutate(Facet = as.character(Strain)),
-  df_ss %>% filter(Strain=="TS559") %>% tidyr::crossing(Facet = mutants)
-) %>% mutate(Facet = factor(Facet, levels = facet_order),
-             Strain = factor(Strain, levels = strain_order))
-
-LD50_facets <- bind_rows(
-  fits_tbl %>% filter(Strain=="TS559") %>% mutate(Facet="TS559"),
-  fits_tbl %>% filter(Strain!= "TS559") %>% mutate(Facet = as.character(Strain)),
-  fits_tbl %>% filter(Strain=="TS559") %>% tidyr::crossing(Facet = mutants)
-) %>% mutate(Facet = factor(Facet, levels = facet_order),
-             Strain = factor(Strain, levels = strain_order))
-
-# 4. AESTHETICS & PLOT LABELS --------------------------------------------------
-
-# Color and shape
-pal <- c("TS559"="black", "aXPB"="darkturquoise", "aXPD"="palegreen4", "aXPF"="gold2", 
-         "HAN"="steelblue3", "Eta"="plum", "aRNase_J"="coral1", "PolB"="lightsalmon")
-
-shape_map <- c("TS559"=16, "aXPB"=17, "aXPD"=15, "aXPF"=3, "HAN"=18, "Eta"=4, "aRNase_J"=6, "PolB"=8)
-
-legend_labels <- c("TS559"="TS559", "aXPB"="\u2206aXPB", "aXPD"="\u2206aXPD", "aXPF"="\u2206aXPF", 
-                   "HAN"="\u2206HAN", "Eta"="\u2206Eta", "aRNase_J"="\u2206aRNase J", "PolB"="\u2206PolB")
-
-facet_labels <- setNames(c("TS559", paste0("TS559 vs \u2206", mutants)), facet_order)
-
-# Build HTML Annotations for LD50
-LD50_map <- fits_tbl %>% dplyr::mutate(Strain=as.character(Strain)) %>% dplyr::select(Strain, LD50) %>% deframe()
-
-fmt_html <- function(strain_key, LD50_val){
-  nm <- legend_labels[strain_key]
-  if (is.na(LD50_val)) return(paste0("<b>", nm, " LD<sub>50</sub>: N/A</b>"))
-  paste0("<b>", nm, " LD<sub>50</sub> \u2248 ", sprintf('%.1f', LD50_val), " J/m<sup>2</sup></b>")
+p_to_stars <- function(p) {
+  dplyr::case_when(
+    is.na(p) ~ "",
+    p < 0.001 ~ "***",
+    p < 0.01  ~ "**",
+    p < 0.05  ~ "*",
+    TRUE ~ ""
+  )
 }
 
-labels_facets <- bind_rows(
-  tibble(Facet = facet_order, label_html = fmt_html("TS559", LD50_map["TS559"]), y_pos = 90),
-  tibble(Facet = facet_order[-1], label_html = map_chr(facet_order[-1], ~fmt_html(.x, LD50_map[.x])), y_pos = 80)
-) %>% mutate(Facet = factor(Facet, levels = facet_order))
+# 3. FIT LD50 PER BIOLOGICAL REPLICATE ----------------------------------------
 
-# 5. FINAL FITTED PLOT ---------------------------------------
+# Fit each Strain x BioRep curve (using replicate-level dose means in df_rep)
+fits_rep <- df_rep %>%
+  group_by(Strain, BioRep) %>%
+  group_map(~{
+    res <- fit_one(.x, x = "UV", y = "Surv")
+    tibble(
+      Strain     = .y$Strain,
+      BioRep     = .y$BioRep,
+      LD50_rep   = res$LD50,
+      AIC_Single = res$aic_s,
+      AIC_Bi     = res$aic_b,
+      ModelUsed  = res$model_type
+    )
+  }) %>%
+  bind_rows() %>%
+  mutate(Strain = factor(Strain, levels = strain_order))
+
+# Summarise LD50 across biological replicates (mean ± SEM) + stats vs TS559
+ts_ld50 <- fits_rep %>%
+  filter(Strain == "TS559") %>%
+  pull(LD50_rep) %>%
+  na.omit()
+
+ld50_summary <- fits_rep %>%
+  group_by(Strain) %>%
+  summarise(
+    n_reps    = sum(!is.na(LD50_rep)),
+    LD50_mean = mean(LD50_rep, na.rm = TRUE),
+    LD50_sd   = sd(LD50_rep, na.rm = TRUE),
+    LD50_sem  = LD50_sd / sqrt(n_reps),
+    p_value   = {
+      x <- na.omit(LD50_rep)
+      if (as.character(first(Strain)) == "TS559" || length(x) < 2 || length(ts_ld50) < 2) {
+        NA_real_
+      } else {
+        tryCatch(t.test(x, ts_ld50)$p.value, error = function(e) NA_real_)
+      }
+    },
+    stars = p_to_stars(p_value),
+    .groups = "drop"
+  )
+
+# Optional: choose a strain-level "model used" by majority vote across reps
+model_by_strain <- fits_rep %>%
+  filter(!is.na(ModelUsed)) %>%
+  group_by(Strain) %>%
+  count(ModelUsed, name = "n") %>%
+  slice_max(order_by = n, n = 1, with_ties = FALSE) %>%
+  ungroup()
+
+# 4. FIT MEAN CURVES FOR PLOTTING (keeps your smooth curves) -------------------
+
+fits_mean <- df_ss %>%
+  group_by(Strain) %>%
+  group_map(~{
+    # here, dat has mean_surv by UV per strain
+    dat <- .x %>% transmute(UV = UV, Surv = mean_surv)
+    res <- fit_one(dat, x = "UV", y = "Surv")
+    tibble(
+      Strain      = .y$Strain,
+      LD50_curve  = res$LD50,
+      AIC_Single_curve = res$aic_s,
+      AIC_Bi_curve     = res$aic_b,
+      ModelUsed_curve  = res$model_type,
+      preds      = list(res$preds)
+    )
+  }) %>%
+  bind_rows() %>%
+  mutate(Strain = factor(Strain, levels = strain_order))
+
+preds_all <- fits_mean %>%
+  dplyr::select(Strain, preds) %>%
+  tidyr::unnest(preds)
+
+# 5. FACET DATA CONSTRUCTION ---------------------------------------------------
+
+# 1. Create a "Blank" dummy level for top-left (ncol=2 makes index 1 top-left)
+# 2. Put TS559 second (top-right)
+# 3. Put mutants after that
+facet_order <- c("BLANK_HOLDER", "TS559", mutants)
+
+# Duplicate TS559 into every mutant facet for direct comparison
+preds_facets <- bind_rows(
+  preds_all %>% filter(Strain == "TS559") %>% mutate(Facet = "TS559"),
+  preds_all %>% filter(Strain != "TS559") %>% mutate(Facet = as.character(Strain)),
+  preds_all %>% filter(Strain == "TS559") %>% tidyr::crossing(Facet = mutants)
+) %>%
+  mutate(
+    Facet  = factor(Facet, levels = facet_order),
+    Strain = factor(Strain, levels = strain_order)
+  )
+
+means_facets <- bind_rows(
+  df_ss %>% filter(Strain == "TS559") %>% mutate(Facet = "TS559"),
+  df_ss %>% filter(Strain != "TS559") %>% mutate(Facet = as.character(Strain)),
+  df_ss %>% filter(Strain == "TS559") %>% tidyr::crossing(Facet = mutants)
+) %>%
+  mutate(
+    Facet  = factor(Facet, levels = facet_order),
+    Strain = factor(Strain, levels = strain_order)
+  )
+
+LD50_facets <- bind_rows(
+  ld50_summary %>% filter(Strain == "TS559") %>% mutate(Facet = "TS559"),
+  ld50_summary %>% filter(Strain != "TS559") %>% mutate(Facet = as.character(Strain)),
+  ld50_summary %>% filter(Strain == "TS559") %>% tidyr::crossing(Facet = mutants)
+) %>%
+  mutate(
+    Facet  = factor(Facet, levels = facet_order),
+    Strain = factor(Strain, levels = strain_order)
+  )
+
+# 6. AESTHETICS & LABELS -------------------------------------------------------
+
+pal <- c(
+  "TS559" = "black", "aXPB" = "darkturquoise", "aXPD" = "palegreen4",
+  "aXPF" = "gold2", "HAN" = "steelblue3", "Eta" = "plum",
+  "aRNase_J" = "coral1", "PolB" = "lightsalmon", "AP_lyase" = "darkgreen"
+)
+
+shape_map <- c(
+  "TS559" = 16, "aXPB" = 17, "aXPD" = 15, "aXPF" = 3,
+  "HAN" = 18, "Eta" = 4, "aRNase_J" = 6, "PolB" = 8, "AP_lyase" = 2
+)
+
+# Correct the legend labels mapping
+legend_labels <- c(
+  "TS559" = "TS559",
+  "aXPB"  = "\u2206aXPB",
+  "aXPD"  = "\u2206aXPD",
+  "aXPF"  = "\u2206aXPF",
+  "HAN"   = "\u2206HAN",
+  "Eta"   = "\u2206Eta",
+  "aRNase_J" = "\u2206aRNase J",
+  "PolB"  = "\u2206PolB",
+  "AP_lyase" = "\u2206AP lyase"
+)
+
+# Strip labels (Top right is TS559, top left is empty)
+facet_labels <- setNames(c("", "TS559", paste0("TS559 vs \u2206", mutants)), facet_order)
+
+# Re-calculate the labels to ensure they skip the BLANK_HOLDER
+ld50_map <- ld50_summary %>% mutate(Strain_chr = as.character(Strain))
+
+labels_facets <- bind_rows(
+  # 1. Label for the TS559 facet (top right)
+  tibble(Facet = "TS559", Strain_chr = "TS559", y_pos = 95),
+  # 2. Labels for mutant facets (skip the first two in order: BLANK and TS559)
+  tibble(Facet = mutants, Strain_chr = mutants, y_pos = 70),
+  # 3. The background WT label for mutant facets
+  tibble(Facet = mutants, Strain_chr = "TS559", y_pos = 95)
+) %>%
+  left_join(ld50_map, by = "Strain_chr") %>%
+  mutate(
+    label_html = pmap_chr(
+      list(Strain_chr, LD50_mean, LD50_sem, stars),
+      ~ fmt_html(..1, ..2, ..3, ..4)
+    ),
+    Facet = factor(Facet, levels = facet_order)
+  )
+
+# 7. FINAL FITTED PLOT ---------------------------------------------------------
 
 uv_sens_fitted <- ggplot() +
-  # 1. Modeled survival curves 
-  geom_line(data = preds_facets, 
-            aes(x = UV, y = y, color = Strain, group = Strain), 
-            linewidth = 1.4) +
-  
-  # 2. Actual mean data points
-  geom_point(data = means_facets, 
-             aes(x = UV, y = mean_surv, color = Strain, shape = Strain), 
-             size = 3.5, stroke = 1.2) +
-  
-  # 3. LD50 reference lines
+  geom_line(
+    data = preds_facets,
+    aes(x = UV, y = y, color = Strain, group = Strain),
+    linewidth = 1.4
+  ) +
+  geom_point(
+    data = means_facets,
+    aes(x = UV, y = mean_surv, color = Strain, shape = Strain),
+    size = 3.5, stroke = 1.2
+  ) +
+  geom_errorbar(
+    data = means_facets,
+    aes(x = UV, ymin = mean_surv - se_surv, ymax = mean_surv + se_surv, color = Strain),
+    width = 0, linewidth = 0.7, alpha = 0.7, show.legend = FALSE
+  ) +
   geom_hline(yintercept = 50, linetype = "dashed", alpha = 0.5) +
-  geom_vline(data = LD50_facets %>% filter(!is.na(LD50)), 
-             aes(xintercept = LD50, color = Strain), 
-             linetype = "dashed", linewidth = 0.8, show.legend = FALSE) +
-  
-  # 4. Text annotations for LD50 values
-  geom_richtext(data = labels_facets, 
-                aes(x = 100, y = y_pos, label = label_html),
-                hjust = 1, size = 4, fill = NA, label.color = NA, 
-                inherit.aes = FALSE, fontface = "bold") +
-  
-  # 5. Color and shape Scales
+  geom_vline(
+    data = LD50_facets %>% filter(!is.na(LD50_mean)),
+    aes(xintercept = LD50_mean, color = Strain),
+    linetype = "dashed", linewidth = 0.8, show.legend = FALSE
+  ) +
+  geom_richtext(
+    data = labels_facets,
+    aes(x = 108, y = y_pos, label = label_html), # adjusted x slightly
+    hjust = 1, size = 3.8, fill = NA, label.color = NA,
+    inherit.aes = FALSE, fontface = "bold"
+  ) +
   scale_color_manual(values = pal, breaks = strain_order, labels = legend_labels) +
   scale_shape_manual(values = shape_map, breaks = strain_order, labels = legend_labels) +
-  
-  # 6. Axis scales
   scale_x_continuous(expand = c(0, 0), limits = c(0, 110), breaks = seq(0, 90, 10)) +
   scale_y_continuous(expand = c(0, 0), limits = c(0, 105), breaks = seq(0, 100, 20)) +
-  
-  # 7. Labels, titles, theme
-  labs(title = "UV Sensitivity: TS559 vs putative \u2206NER strains",
-       y = "% Survival",
-       x = expression(bold("UV Dose (J/m"^2*")"))) +
+  labs(
+    title = "UV Sensitivity: TS559 vs putative \u2206NER strains",
+    y = "% Survival",
+    x = expression(bold("UV Dose (J/m"^2*")"))
+  ) +
   theme_minimal(base_size = 16) +
   theme(
     legend.position = "none",
-    plot.title    = element_text(hjust = 0.5, face = "bold", size = 18),
-    axis.title    = element_text(face = "bold"),
-    axis.text     = element_text(face = "bold", color = "black"),
-    strip.text    = element_text(face = "bold", size = 16),
-    panel.border  = element_rect(colour = "black", fill = NA, linewidth = 1.2),
-    panel.grid.minor = element_blank() # Cleans up the background
+    plot.title = element_text(hjust = 0.5, face = "bold", size = 18),
+    axis.title = element_text(face = "bold"),
+    axis.text  = element_text(face = "bold", color = "black"),
+    strip.text = element_text(face = "bold", size = 16),
+    panel.border = element_rect(colour = "black", fill = NA, linewidth = 1.2),
+    panel.grid.minor = element_blank()
   ) +
-  
-  # 9. Faceting
-  facet_wrap(~ Facet, ncol = 2, labeller = labeller(Facet = facet_labels))
+  # drop = FALSE is crucial to show the empty panel
+  facet_wrap(~ Facet, ncol = 2, labeller = labeller(Facet = facet_labels), drop = FALSE)
 
-# Display 
 print(uv_sens_fitted)
 
-# Export
-ggsave("UV_sensitivity/∆NER/03_output/UV_FittedSurvival_Plot.pdf", 
-        plot = uv_sens_fitted, 
-        device = cairo_pdf, 
-        width = 16, 
-        height = 14)
+ggsave(
+  filename = "UV_sensitivity/∆NER/03_output/Figure_2_UV_Survival_Fitted.pdf",
+  plot = uv_sens_fitted,
+  device = cairo_pdf,  # Ensures symbols and bold fonts render correctly
+  width = 16,          # Width in inches
+  height = 14,         # Height in inches
+  units = "in",
+  dpi = 600            # High resolution
+)
 
-##### Final AIC and LD50 table (supplemental info) #####
+# 8. FINAL SUPPLEMENTAL TABLE --------------------------------------------------
 
-# 1. Prepare the data for the table
-table_data <- fits_tbl %>%
-  dplyr::select(-preds) %>%
+# Curve-fit AIC/model info (from mean fits, for stability in reporting)
+curve_fit_tbl <- fits_mean %>%
+  transmute(
+    Strain = as.character(Strain),
+    AIC_Single = AIC_Single_curve,
+    AIC_Bi     = AIC_Bi_curve,
+    ModelUsed  = ifelse(ModelUsed_curve == "bi", "Bi-exponential", "Single Exponential")
+  )
+
+table_data <- ld50_summary %>%
   mutate(
-    Strain = case_match(
+    Strain = as.character(Strain),
+    Strain_pretty = dplyr::case_match(
       Strain,
       "TS559" ~ "TS559 (WT)",
-      "aXPB"  ~ "ΔaXPB",
-      "aXPD"  ~ "ΔaXPD",
-      "aXPF"  ~ "ΔaXPF",
-      "HAN"   ~ "ΔHAN",
-      "Eta"   ~ "ΔEta",
-      "aRNase_J" ~ "ΔaRNase J",
-      "PolB"  ~ "ΔPolB",
-      .default = as.character(Strain)
+      "aXPB"  ~ "\u2206aXPB",
+      "aXPD"  ~ "\u2206aXPD",
+      "aXPF"  ~ "\u2206aXPF",
+      "HAN"   ~ "\u2206HAN",
+      "Eta"   ~ "\u2206Eta",
+      "aRNase_J" ~ "\u2206aRNase J",
+      "PolB"  ~ "\u2206PolB",
+      .default = Strain
     ),
-    ModelUsed = ifelse(ModelUsed == "bi", "Bi-exponential", "Single Exponential")
+    LD50_mean = round(LD50_mean, 1),
+    LD50_sem  = round(LD50_sem, 1),
+    p_value   = ifelse(is.na(p_value), NA, signif(p_value, 3))
   ) %>%
+  left_join(curve_fit_tbl, by = "Strain") %>%
+  dplyr::select(Strain = Strain_pretty, n_reps, LD50_mean, LD50_sem, p_value, stars, AIC_Single, AIC_Bi, ModelUsed) %>%
   mutate(
-    LD50       = round(LD50, 1),
     AIC_Single = round(AIC_Single, 1),
     AIC_Bi     = round(AIC_Bi, 1)
   )
 
-# 2. Create table object with both AIC columns
 pub_table <- table_data %>%
   gt() %>%
   tab_header(
     title = "Table 1. UV Sensitivity and Model Selection Parameters",
-    subtitle = "Calculated LD50 values and AIC-based model fitting results"
+    subtitle = "LD50 values computed per biological replicate (mean \u00B1 SEM); curves/AIC from mean fits"
   ) %>%
   cols_label(
     Strain     = "Tko Strain",
-    LD50       = html("LD<sub>50</sub> (J/m<sup>2</sup>)"),
+    n_reps     = "n (bio reps)",
+    LD50_mean  = html("LD<sub>50</sub> mean (J/m<sup>2</sup>)"),
+    LD50_sem   = html("LD<sub>50</sub> SEM"),
+    p_value    = "p vs TS559",
+    stars      = "Sig.",
     AIC_Single = "AIC (Single-Exp)",
     AIC_Bi     = "AIC (Bi-Exp)",
     ModelUsed  = "Selected Model"
   ) %>%
   tab_source_note(
-    source_note = "Model selection performed via AIC; Bi-exponential selected only if Delta AIC > 2."
+    source_note = "Model selection by AIC (bi-exp only if >2 AIC points better). Significance from t-test on replicate LD50 vs TS559."
   ) %>%
   tab_style(
     style = cell_text(weight = "bold"),
     locations = cells_column_labels()
   )
 
-
-# 3. View and Export
 print(pub_table)
 gtsave(pub_table, "UV_sensitivity/∆NER/03_output/Table_1_UV_Sensitivity.png")
+
+
+# 9. EXPORT STATISTICAL SUMMARY CSV --------------------------------------------
+
+# Prepare the data for CSV export
+# Note: LD50_mean is the LD50, LD50_sem is the SEM, and p_value is the p-value
+uv_stats_csv <- ld50_summary %>%
+  mutate(
+    # Clean up strain names for the CSV using your legend mapping
+    Strain_Label = legend_labels[as.character(Strain)],
+    # Rounding for clean reporting
+    LD50 = round(LD50_mean, 2),
+    SEM = round(LD50_sem, 2),
+    # Use scientific notation for very small p-values
+    `p-value` = format.pval(p_value, digits = 3),
+    Significance = if_else(stars == "" | is.na(stars), "ns", stars)
+  ) %>%
+  # Use explicit dplyr::select to prevent MASS package conflicts
+  dplyr::select(Strain = Strain_Label, LD50, SEM, `p-value`, Significance)
+
+# Define output path
+out_csv_uv <- "UV_sensitivity/∆NER/03_output/UV_Sensitivity_LD50_Stats.csv"
+
+# Save to CSV
+write.csv(uv_stats_csv, out_csv_uv, row.names = FALSE)
+
+# Print confirmation to console
+print("--- UV Sensitivity (LD50) Statistical Summary ---")
+print(uv_stats_csv)

@@ -1,6 +1,6 @@
 # ==============================================================================
 # Script Name: UV Survival Analysis - ΔNER Strains
-# Project: UV Sensitivity Publication
+# Project: Archaeal NER Manuscript
 # Date: 2026-01-23
 # Description: This script processes UV survival data, calculates summary 
 #              statistics (Mean, SE), and generates a multi-panel facet plot 
@@ -25,7 +25,8 @@ df <- df %>% na.omit()
 # 2. DATA AGGREGATION & STATISTICS ---------------------------------------------
 
 # Define the order for strains in the analysis
-strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "aRNase_J", "PolB")
+strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "aRNase_J", "PolB",
+                  "AP_lyase")
 
 df_ss <- df %>% 
   mutate(Strain = factor(Strain, levels = strain_order)) %>%
@@ -75,13 +76,13 @@ uv_sens_plot <- ggplot(df_facets, aes(x = UV, y = mean_surv, color = Strain, fil
   scale_color_manual(
     breaks = strain_order,
     values = c("black", "darkturquoise", "palegreen4", "gold1", 
-               "steelblue3", "plum", "coral1", "lightsalmon"),
+               "steelblue3", "plum", "coral1", "lightsalmon", "seagreen4"),
     labels = c("TS559", "\u2206aXPB", "\u2206aXPD", "\u2206aXPF", 
-               "\u2206HAN", "\u2206Eta", "\u2206aRNase J", "\u2206PolB")
+               "\u2206HAN", "\u2206Eta", "\u2206aRNase J", "\u2206PolB", "\u2206AP lyase")
   ) +
   scale_fill_manual(breaks = strain_order,
                     values = c("black", "darkturquoise", "palegreen4", "gold1", 
-                               "steelblue3", "plum", "coral1", "lightsalmon")) +
+                               "steelblue3", "plum", "coral1", "lightsalmon", "seagreen4")) +
   
   # Labeling, titles, theme
   labs(title = "UV Sensitivity: TS559 vs putative ΔNER strains",
