@@ -463,7 +463,7 @@ table_data <- ld50_summary %>%
 pub_table <- table_data %>%
   gt() %>%
   tab_header(
-    title = "Table 1. UV Sensitivity and Model Selection Parameters",
+    title = "Supplementary Table 1. UV Sensitivity and Model Selection Parameters",
     subtitle = "LD50 values computed per biological replicate (mean \u00B1 SEM); curves/AIC from mean fits"
   ) %>%
   cols_label(
@@ -516,3 +516,66 @@ write.csv(uv_stats_csv, out_csv_uv, row.names = FALSE)
 # Print confirmation to console
 print("--- UV Sensitivity (LD50) Statistical Summary ---")
 print(uv_stats_csv)
+
+########## LD50 bar plot generation ##########
+
+# 6. AESTHETICS & NORMALIZED CALCULATIONS --------------------------------------
+
+
+# Reference values from TS559 for normalization 
+ts_ref <- ld50_summary %>% filter(Strain == "TS559")
+ld_ts  <- ts_ref$LD50_mean
+se_ts  <- ts_ref$LD50_sem
+
+# Calculate Normalized LD50 and Error 
+ld50_norm_data <- ld50_summary %>%
+  mutate(
+    LD50_norm = LD50_mean / ld_ts,
+    # Propagation of error for the ratio 
+    SE_norm = ifelse(Strain == "TS559", 0, 
+                     sqrt((LD50_sem/ld_ts)^2 + (LD50_mean * se_ts / ld_ts^2)^2)),
+    Strain = factor(Strain, levels = strain_order)
+  )
+
+# 7. GENERATE BAR PLOT ---------------------------------------------------------
+
+plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain)) +
+  geom_col(color = "black", alpha = 0.8) +
+  geom_errorbar(aes(ymin = pmax(0, LD50_norm - SE_norm), 
+                    ymax = LD50_norm + SE_norm), 
+                width = 0.2, linewidth = 1) +
+  # Add significance stars above bars 
+  geom_text(aes(y = LD50_norm + SE_norm + 0.05, label = stars), 
+            size = 6, fontface = "bold") +
+  # Reference line at 1.0 (TS559 level) 
+  geom_hline(yintercept = 1, linetype = "dashed") +
+  # We use the pal and legend_labels defined earlier in Section 6
+  scale_fill_manual(values = pal) + 
+  scale_x_discrete(labels = legend_labels) + # This applies the ∆ symbols
+  scale_y_continuous(expand = c(0, 0), limits = c(0, 1.25), breaks = seq(0, 1.2, 0.2)) +
+  labs(
+    title = "LD50 Values Normalized to TS559",
+    x = "Tko Strain",
+    y = "Normalized LD50 (TS559 = 1)"
+  ) +
+  theme_minimal(base_size = 16) +
+  theme(
+    legend.position = "none",
+    axis.title = element_text(face = "bold"),
+    axis.text = element_text(face = "bold", color = "black"),
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    plot.title = element_text(hjust = 0.5, face = "bold"),
+    panel.grid.minor = element_blank()
+  )
+
+# Display the bar plot
+print(plot_bars)
+
+# Export the plot
+ggsave(
+  "UV_sensitivity/∆NER/03_output/Normalized_LD50_BarPlot.pdf",
+  plot = plot_bars,
+  device = cairo_pdf,
+  width = 10,
+  height = 8
+)

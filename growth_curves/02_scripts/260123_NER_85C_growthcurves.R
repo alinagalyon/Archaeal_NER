@@ -1,19 +1,17 @@
 # ==============================================================================
 # Script Name: Archaeal Growth Curves at 85°C
 # Project: Archaeal NER Manuscript
-# Description: Processes OD600 growth data for TS559 and mutant (∆NER) strains.
-#              Generates a growth curve with SE ribbons.
 # ==============================================================================
 
 library(ggplot2)
 library(tidyverse)
 
 # 1. DATA LOADING AND CLEANING -------------------------------------------------
+# Ensure the path is correct for your local machine
 df <- read.csv("growth_curves/01_input/85C_growth_curves.csv") %>%
-  na.omit() # Fixed: na.omit() handles the piped dataframe automatically
+  na.omit()
 
 # 2. DATA AGGREGATION & STATISTICS ---------------------------------------------
-#Define strain order for legend labels
 strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "PolB", "aRNase_J")
 
 df_ss <- df %>% 
@@ -27,73 +25,73 @@ df_ss <- df %>%
     LL      = mean_OD - se_OD,
     .groups = 'drop'
   ) %>%
-  #lock in the order for the legend and plotting
   mutate(Strain = factor(Strain, levels = strain_order))
 
 # 3. VISUALIZATION -------------------------------------------------------------
-# Define clean labels for the legend
 
+# Legend labels with Delta symbols
 legend_labels <- c(
-  "TS559"    = "TS559 (WT)",
+  "TS559"    = "TS559",
   "aXPB"     = "\u2206aXPB",
   "aXPD"     = "\u2206aXPD",
-  "aXPF"      = "\u2206aXPF",
+  "aXPF"     = "\u2206aXPF",
   "HAN"      = "\u2206HAN",
   "Eta"      = "\u2206Eta",
   "PolB"     = "\u2206PolB",
   "aRNase_J" = "\u2206aRNase J"
 )
 
-# 2. Plotting
+# Define a named color palette to prevent mapping errors
+pal_growth <- c(
+  "TS559" = "black", "aXPB" = "darkturquoise", "aXPD" = "palegreen4", 
+  "aXPF" = "gold2", "HAN" = "steelblue3", "Eta" = "plum", 
+  "PolB" = "lightsalmon", "aRNase_J" = "coral1"
+)
+
 growth_plot <- ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Strain, fill = Strain, group = Strain)) +
+  # 1. SE ribbons (alpha set low for readability)
+  geom_ribbon(aes(ymin = LL, ymax = UL), alpha = 0.4, color = NA, show.legend = FALSE) +
   
-  # SE ribbons from summary stats
-  geom_ribbon(aes(ymin = LL, ymax = UL), alpha = 0.05, show.legend = FALSE, color = NA) +
+  # 2. Smoothed lines (se = FALSE because we are using our own SE ribbons)
+  geom_smooth(method = "loess", se = FALSE, linewidth = 1.5, na.rm = TRUE) +
   
-  # Smoothed lines with 95% CI 
-  geom_smooth(aes(y = mean_OD), se = TRUE, level = 0.95, na.rm = TRUE, linewidth = 1) +
+  # 3. Scales
+  scale_color_manual(values = pal_growth, breaks = strain_order, labels = legend_labels) +
+  scale_fill_manual(values = pal_growth, breaks = strain_order, labels = legend_labels) +
   
-<<<<<<< HEAD
-  # Manual Color & Fill Scales
-  scale_color_manual(values = c("black", "darkturquoise", "palegreen2", "gold1", 
-                                "steelblue3", "plum", "lightsalmon", "coral1"),
-=======
-  # Manual color & fill scales (consistent)
-  scale_color_manual(values = c("black", "darkturquoise", "palegreen2", "plum", 
-                                "steelblue3", "gold1", "lightsalmon", "coral1"),
->>>>>>> 832eb711f0150160c658ba1686bfe38e4972cd0a
-                     breaks = strain_order,
-                     labels = legend_labels) +
-  scale_fill_manual(values = c("black", "darkturquoise", "palegreen2", "gold1", 
-                               "steelblue3", "plum", "lightsalmon", "coral1"),
-                    breaks = strain_order,
-                    labels = legend_labels) +
-  scale_x_continuous(breaks = 0:14) +
-  scale_y_continuous(breaks = c(0.01, 0.1, 1.0, 1.5), 
-                     limits = c(0.01, 1.7), 
-                     expand = c(0,0),
-                     minor_breaks = c(0.05, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)) +
+  scale_x_continuous(breaks = seq(0, 14, 2)) +
+  scale_y_continuous(
+    breaks = c(0.01, 0.5, 1.0, 1.5), 
+    limits = c(0, 1.7), 
+    expand = c(0,0)
+  ) +
   
-  # Titles and labels
-  labs(title = "Deletion of archaeal putative NER genes\nresults in impaired growth",
-       y = expression(bold("OD"["600"])),
-       x = bquote(bold('Hour'))) +
-  theme_minimal() +
+  # 4. Styling
+  labs(
+    title = "Deletion of putative \u2206NER genes results in impaired growth",
+    subtitle = "Growth at 85°C",
+    y = expression(bold("OD"["600"])),
+    x = "Time (Hours)"
+  ) +
+  theme_minimal(base_size = 20) +
   theme(
-    plot.title    = element_text(face = 'bold', size = 30, hjust = 0.5),
-    axis.title    = element_text(face = 'bold', size = 30),
-    axis.text     = element_text(size = 18, face = 'bold', color = "black"),
+    plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
+    plot.subtitle = element_text(hjust = 0.5, size = 18),
+    axis.title    = element_text(face = 'bold'),
+    axis.text     = element_text(face = 'bold', color = "black"),
     legend.title  = element_blank(),
-    legend.text   = element_text(face = 'bold', size = 20),
-    legend.position = "right",
-    panel.border  = element_rect(colour = "black", fill = NA, linewidth = 1.5),
-    panel.grid.minor = element_line(color = "grey90") # Keeps your specific minor breaks visible
+    legend.text   = element_text(face = 'bold', size = 18),
+    panel.border  = element_rect(colour = "black", fill = NA, linewidth = 1.2),
+    panel.grid.minor = element_line(color = "grey95")
   )
 
+# Display and Save
 print(growth_plot)
 
-ggsave("growth_curves/03_output/85C_NER_growth_curves.pdf", 
-       plot = growth_plot, 
-       device = cairo_pdf, 
-       width = 18, 
-       height = 12)
+ggsave(
+  filename = "growth_curves/03_output/85C_NER_growth_curves.pdf", 
+  plot = growth_plot, 
+  device = cairo_pdf, 
+  width = 14, 
+  height = 10
+)

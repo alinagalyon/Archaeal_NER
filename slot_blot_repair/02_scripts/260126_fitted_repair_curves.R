@@ -131,6 +131,10 @@ results <- results %>%
 
 # ------------------------- 5. FACET MAPPING -----------------------------------
 
+# Define the order: Blank first (" "), then TS559 (Top Right), then mutants
+# Since ncol = 2, " " is at (1,1) and "TS559" is at (1,2)
+facet_order <- c(" ", "TS559", mutants)
+
 preds_facets <- bind_rows(
   results %>% dplyr::select(Strain, preds) %>% unnest(preds) %>% filter(Strain == "TS559") %>% mutate(Facet = "TS559"),
   results %>% dplyr::select(Strain, preds) %>% unnest(preds) %>% filter(Strain != "TS559") %>% mutate(Facet = as.character(Strain)),
@@ -157,8 +161,6 @@ facet_annote <- bind_rows(
 
 # --------------------------- 6. PLOTTING --------------------------------------
 
-
-
 kinetics_plot <- ggplot() +
   geom_hline(yintercept = 50, linetype = "dashed", color = "grey40", linewidth = 0.6) +
   geom_line(data = preds_facets, aes(x = Sample, y = y, color = Strain, group = Strain), linewidth = 1.3) +
@@ -166,10 +168,11 @@ kinetics_plot <- ggplot() +
   geom_vline(data = x50_facets, aes(xintercept = x50, color = Strain), linetype = "dotted", linewidth = 0.8, alpha = 0.7, show.legend = FALSE) +
   
   geom_richtext(data = facet_annote, aes(x = 950, y = y_pos, label = label_html, color = Strain),
-                hjust = 1, vjust = 1, fill = NA, label.color = NA, size = 6, fontface = "bold", show.legend = FALSE) +
+                hjust = 1, vjust = 1, fill = NA, label.color = NA, size = 5.5, fontface = "bold", show.legend = FALSE) +
   
   scale_color_manual(values = strain_colors) +
-  scale_shape_manual(values = c(16, 17, 15, 18, 8, 3, 4, 11)) + 
+  # Added one extra shape (10) to match the 9 strains in your palette
+  scale_shape_manual(values = c(16, 17, 15, 18, 8, 3, 4, 11, 10)) + 
   scale_x_continuous(breaks = seq(0, 1000, 200), expand = c(0.02, 0)) +
   scale_y_continuous(breaks = seq(0, 120, 20), limits = c(0, 125), expand = c(0, 2)) +
   labs(title = "CPD Repair Kinetics", 
@@ -179,12 +182,13 @@ kinetics_plot <- ggplot() +
   theme(plot.title = element_text(hjust = 0.5, face = "bold", size = 22, margin = margin(b=15)),
         axis.title = element_text(face = "bold", size = 18),
         axis.text = element_text(size = 14, face = "bold", color = "black"),
-        legend.text = element_text(face = "bold", size = 14),
-        legend.position = "bottom",
+        # REMOVE LEGEND
+        legend.position = "none",
         strip.background = element_rect(fill = "grey95"),
         strip.text = element_text(face = "bold", size = 18),
         panel.grid.minor = element_blank()) +
-  facet_wrap(~ Facet, ncol = 2, labeller = as_labeller(setNames(facet_order, facet_order)))
+  # drop = FALSE ensures the empty " " facet is displayed
+  facet_wrap(~ Facet, ncol = 2, drop = FALSE, labeller = as_labeller(setNames(facet_order, facet_order)))
 
 print(kinetics_plot)
 
@@ -213,3 +217,73 @@ write.csv(csv_output, out_csv, row.names = FALSE)
 # Display a preview in the console
 print("--- Summary of Kinetics Statistics ---")
 print(csv_output)
+
+
+# --------------------------- 9. NORMALIZED BAR PLOT ---------------------------
+
+# 1. Prepare Normalized Data
+ld50_ts_val <- results$x50_strain[results$Strain == "TS559"]
+
+repair_norm_data <- results %>%
+  mutate(
+    # Normalize the x50 and the SE
+    x50_norm = x50_strain / ld50_ts_val,
+    SE_norm  = SE / ld50_ts_val,
+    # Clean up names for the X-axis (remove the Delta for cleaner labels if desired)
+    Strain_Label = gsub("∆", "", Strain)
+  ) %>%
+  # Ensure TS559 is first
+  mutate(Strain = factor(Strain, levels = names(strain_colors)))
+
+# 2. Plotting
+plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill = Strain)) +
+  # Draw the bars (skinnier and taller as per your previous preference)
+  geom_col(color = "black", alpha = 0.8, linewidth = 0.8, width = 0.6) + 
+  
+  # Add Error Bars
+  geom_errorbar(
+    aes(ymin = pmax(0, x50_norm - SE_norm), ymax = x50_norm + SE_norm), 
+    width = 0.2, linewidth = 1, color = "black"
+  ) +
+  
+  # Add Significance Stars
+  geom_text(
+    aes(y = x50_norm + SE_norm + 0.05, label = stars), 
+    size = 7, fontface = "bold", vjust = 0
+  ) +
+  
+  # Add a reference line at 1.0 (TS559 level)
+  geom_hline(yintercept = 1, linetype = "dashed", linewidth = 0.8, alpha = 0.6) +
+  
+  # Styling
+  scale_fill_manual(values = strain_colors) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.1)), 
+    limits = c(0, NA) # Let it auto-scale based on the slowest repairer
+  ) +
+  labs(
+    title = "Relative CPD Repair Efficiency",
+    subtitle = "Normalized to TS559",
+    y = expression(bold("Relative Repair Time (x"[50]*" / TS559)"))
+  ) +
+  theme_minimal(base_size = 18) +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(hjust = 0.5, face = "bold", size = 24),
+    plot.subtitle = element_text(hjust = 0.5, size = 20),
+    axis.text  = element_text(face = "bold", color = "black", size = 20),
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.line = element_line(color = "black", linewidth = 1)
+  )
+
+# 3. Save the Plot
+ggsave(
+  filename = "slot_blot_repair/03_output/Normalized_Repair_x50_BarPlot.pdf",
+  plot = plot_repair_bars,
+  device = cairo_pdf, 
+  units = "in"
+)
+
+print(plot_repair_bars)

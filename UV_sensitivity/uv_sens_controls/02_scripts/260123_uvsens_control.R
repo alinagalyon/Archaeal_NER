@@ -26,24 +26,32 @@ df_ss <- df %>%
           .groups = 'drop')
 
 # 3. VISUALIZATION -------------------------------------------------------------
-legend_labels <- c("TS559_exp" = "+ UV (lamp on)",
-                   "TS559_mock" = "Mock UV (lamp off)")
+legend_order <- c("TS559_mock", "TS559_exp")
+
+legend_labels <- c(
+  "TS559_exp"  = "+ UV (lamp on)",
+  "TS559_mock" = "Mock UV (lamp off)"
+)
 uv_control_plot <- df_ss %>%  
   ggplot(aes(x = UV,
              y = mean_surv,
              color = Strain,
              fill = Strain,
              group = Strain)) + 
-  geom_point(aes(x = UV, y = Avg_surv, color = Strain, fill = Strain, group = Strain, shape = Strain),size = 2, alpha = 0.5) +
-  geom_point(aes(x = UV, y = mean_surv,color = Strain, fill = Strain, group = Strain, shape = Strain), size = 4, alpha = 0.8)  +
+  geom_point(aes(x = UV, y = Avg_surv, color = Strain, fill = Strain, group = Strain, shape = Strain), size = 2, alpha = 0.5) +
+  geom_point(aes(x = UV, y = mean_surv, color = Strain, fill = Strain, group = Strain, shape = Strain), size = 4, alpha = 0.8) +
   geom_errorbar(aes(x = UV, ymin = mean_surv - se_surv, ymax = mean_surv + se_surv)) + 
   geom_smooth(method = lm) + 
   geom_line(aes(y = mean_surv)) +
+  # Use 'breaks' to control the order in the legend
   scale_color_manual(values = c("TS559_mock" = "black", "TS559_exp" = "darkgrey"),
+                     breaks = legend_order,
                      labels = legend_labels) +
   scale_fill_manual(values = c("TS559_mock" = "black", "TS559_exp" = "darkgrey"),
+                    breaks = legend_order,
                     labels = legend_labels) +
   scale_shape_manual(values = c("TS559_mock" = 16, "TS559_exp" = 17),
+                     breaks = legend_order,
                      labels = legend_labels) +
   theme_minimal() +
   labs(title = "TS559 mock vs. experimental UV curves",
@@ -51,13 +59,13 @@ uv_control_plot <- df_ss %>%
        x = bquote(bold('UV'('J/m'^'2'))),
        fill = "Strain") +
   theme(plot.title = element_text(hjust = 0.5)) +
-  scale_x_continuous(breaks =c(0,10,20,30,40,50,60,70,80,90)) +
-  scale_y_continuous(expand=c(0, 0), limits=c(0, 130), breaks = c(0, 20, 40, 60, 80, 100, 120)) +
-  theme(plot.title = element_text(family = '', face = 'bold', size = 18),
-        axis.title = element_text(family = '', face = 'bold', size = 18),
-        axis.text = element_text(family = "", size = 12, face = 'bold', color = "black"),
+  scale_x_continuous(breaks = seq(0, 90, 10)) +
+  scale_y_continuous(expand = c(0, 0), limits = c(0, 130), breaks = seq(0, 120, 20)) +
+  theme(plot.title = element_text(face = 'bold', size = 24),
+        axis.title = element_text(face = 'bold', size = 24),
+        axis.text = element_text(size = 18, face = 'bold', color = "black"),
         legend.title = element_blank(),
-        legend.text = element_text(family = '', face = 'bold', size = 11))
+        legend.text = element_text(face = 'bold', size = 18))
 
 # Display plot
 print(uv_control_plot)
