@@ -609,15 +609,14 @@ plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain
   ) +
   theme_minimal(base_size = 18) +
   theme(
+    plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
+    plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
+    axis.title    = element_text(face = 'bold', size = 28),
+    axis.text     = element_text(size = 20, face = 'bold', color = "black"),
+    axis.text.x   = element_text(angle = 45, hjust = 1),
     legend.position = "none",
-    plot.title = element_text(hjust = 0.5, face = "bold", size = 24),
-    plot.subtitle = element_text(hjust = 0.5, size = 20),
-    axis.text = element_text(face = "bold", color = "black", size = 20),
-    axis.title = element_text(face = "bold", color = "black", size = 15),
-    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
-    panel.grid.major.x = element_blank(),
-    panel.grid.minor = element_blank(),
-    axis.line = element_line(color = "black", linewidth = 1)
+    panel.border  = element_rect(colour = "white", fill = NA, linewidth = 1.5),
+    panel.grid.minor = element_blank()
   )
 
 print(plot_bars)
@@ -630,7 +629,7 @@ ggsave(
   "UV_sensitivity/∆NER/03_output/Normalized_LD50_BarPlot.pdf",
   plot = plot_bars,
   device = cairo_pdf,
-  width = 11,
-  height = 4
+  width = 16,
+  height = 10
 )
 

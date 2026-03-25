@@ -95,12 +95,12 @@ lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   scale_fill_manual(values = strain_colors) +
   scale_color_manual(values = strain_colors) +
   # Updated y-scale limits for the 0-1000 range
-  scale_y_continuous(limits = c(0, 200), breaks = seq(0, 200, 25), expand = c(0, 0)) +
+  scale_y_continuous(limits = c(0, 200), breaks = seq(0, 210, 25), expand = c(0, 0)) +
   
   # Labels, title, & theme
   labs(
-    title = bquote(bold("Lovastatin survival (3 µM) per million cells")),
-    subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
+    #title = bquote(bold("Lovastatin survival (3 µM) per million cells")),
+    #subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
     x = "", 
     y = "Survival Count"
   ) +
@@ -112,7 +112,8 @@ lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
     axis.text     = element_text(size = 20, face = 'bold', color = "black"),
     axis.text.x   = element_text(angle = 45, hjust = 1),
     legend.position = "none",
-    panel.border  = element_rect(colour = "black", fill = NA, linewidth = 1.5),
+    panel.border    = element_blank(),              
+    axis.line       = element_line(color = "black", linewidth = 1),  
     panel.grid.minor = element_blank()
   )
 

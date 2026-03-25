@@ -155,8 +155,8 @@ x50_facets <- bind_rows(
 
 facet_annote <- bind_rows(
   results %>% filter(Strain == "TS559") %>% mutate(Facet = "TS559", y_pos = 122),
-  results %>% filter(Strain != "TS559") %>% mutate(Facet = as.character(Strain), y_pos = 90),
-  results %>% filter(Strain == "TS559") %>% tidyr::crossing(Facet = mutants) %>% mutate(y_pos = 122)
+  results %>% filter(Strain != "TS559") %>% mutate(Facet = as.character(Strain), y_pos = 122),
+  #results %>% filter(Strain == "TS559") %>% tidyr::crossing(Facet = mutants) %>% mutate(y_pos = 122)
 ) %>% mutate(Facet = factor(Facet, levels = facet_order))
 
 # --------------------------- 6. PLOTTING --------------------------------------
@@ -167,8 +167,8 @@ kinetics_plot <- ggplot() +
   geom_point(data = df_facets, aes(x = Sample, y = mean_int, color = Strain, shape = Strain), size = 3) +
   geom_vline(data = x50_facets, aes(xintercept = x50, color = Strain), linetype = "dotted", linewidth = 0.8, alpha = 0.7, show.legend = FALSE) +
   
-  geom_richtext(data = facet_annote, aes(x = 950, y = y_pos, label = label_html, color = Strain),
-                hjust = 1, vjust = 1, fill = NA, label.color = NA, size = 5.5, fontface = "bold", show.legend = FALSE) +
+  geom_richtext(data = facet_annote, aes(x = 950, y = y_pos, label = label_html, color = "black"),
+                hjust = 1, vjust = 1, fill = NA, label.color = NA, size = 7, fontface = "bold", color = "black", show.legend = FALSE) +
   
   scale_color_manual(values = strain_colors) +
   # Added one extra shape (10) to match the 9 strains in your palette
@@ -259,7 +259,7 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   scale_fill_manual(values = strain_colors) +
   scale_y_continuous(
     expand = expansion(mult = c(0, 0.1)), 
-    limits = c(0, 10) # Let it auto-scale based on the slowest repairer
+    limits = c(0, 8) # Let it auto-scale based on the slowest repairer
   ) +
   labs(
     #title = "Relative CPD Repair Efficiency",
@@ -268,15 +268,14 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   ) +
   theme_minimal(base_size = 18) +
   theme(
+    plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
+    plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
+    axis.title    = element_text(face = 'bold', size = 28),
+    axis.text     = element_text(size = 20, face = 'bold', color = "black"),
+    axis.text.x   = element_text(angle = 45, hjust = 1),
     legend.position = "none",
-    plot.title = element_text(hjust = 0.5, face = "bold", size = 24),
-    plot.subtitle = element_text(hjust = 0.5, size = 20),
-    axis.text  = element_text(face = "bold", color = "black", size = 20),
-    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
-    axis.title = element_text(face = "bold", color = "black", size = 15),
-    panel.grid.major.x = element_blank(),
-    panel.grid.minor = element_blank(),
-    axis.line = element_line(color = "black", linewidth = 1)
+    panel.border  = element_rect(colour = "white", fill = NA, linewidth = 1.5),
+    panel.grid.minor = element_blank()
   )
 
 print(plot_repair_bars)
@@ -286,8 +285,8 @@ ggsave(
   plot = plot_repair_bars,
   device = cairo_pdf, 
   units = "in",
-  width = 11,
-  height = 4
+  width = 16,
+  height = 10
 )
 
 

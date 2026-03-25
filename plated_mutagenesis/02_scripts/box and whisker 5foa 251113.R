@@ -113,8 +113,8 @@ foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   
   # Labels, title, & theme
   labs(
-    title = bquote(bold("5-FOA survival (5 mM) per million cells")),
-    subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
+    #title = bquote(bold("5-FOA survival (5 mM) per million cells")),
+    #subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
     x = "", 
     y = "Survival Count"
   ) +
@@ -126,7 +126,8 @@ foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
     axis.text     = element_text(size = 20, face = 'bold', color = "black"),
     axis.text.x   = element_text(angle = 45, hjust = 1),
     legend.position = "none",
-    panel.border  = element_rect(colour = "black", fill = NA, linewidth = 1.5),
+    panel.border    = element_blank(),              # remove full box
+    axis.line       = element_line(color = "black", linewidth = 1),  # add axes only
     panel.grid.minor = element_blank()
   )
 
