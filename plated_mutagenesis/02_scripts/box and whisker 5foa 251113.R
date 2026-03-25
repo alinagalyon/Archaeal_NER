@@ -113,7 +113,7 @@ foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   
   # Labels, title, & theme
   labs(
-    title = bquote(bold("5-FOA Survival (5 mM) per Million Cells")),
+    title = bquote(bold("5-FOA survival (5 mM) per million cells")),
     subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
     x = "", 
     y = "Survival Count"

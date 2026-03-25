@@ -274,9 +274,6 @@ preds_all <- fits_mean %>%
 
 # 5. FACET DATA CONSTRUCTION ---------------------------------------------------
 
-# 1. Create a "Blank" dummy level for top-left (ncol=2 makes index 1 top-left)
-# 2. Put TS559 second (top-right)
-# 3. Put mutants after that
 facet_order <- c("BLANK_HOLDER", "TS559", mutants)
 
 # Duplicate TS559 into every mutant facet for direct comparison
@@ -313,9 +310,15 @@ LD50_facets <- bind_rows(
 # 6. AESTHETICS & LABELS -------------------------------------------------------
 
 pal <- c(
-  "TS559" = "black", "aXPB" = "darkturquoise", "aXPD" = "palegreen4",
-  "aXPF" = "gold2", "HAN" = "steelblue3", "Eta" = "plum",
-  "aRNase_J" = "coral1", "PolB" = "lightsalmon", "AP_lyase" = "darkgreen"
+  "TS559" = "black",
+  "aXPB" = "darkturquoise",
+  "aXPD" = "palegreen4",
+  "aXPF" = "gold1",
+  "HAN" = "steelblue3",
+  "Eta" = "plum",
+  "aRNase_J" = "coral1",
+  "PolB" = "lightsalmon",
+  "AP_lyase" = "darkgreen"
 )
 
 shape_map <- c(
@@ -323,7 +326,6 @@ shape_map <- c(
   "HAN" = 18, "Eta" = 4, "aRNase_J" = 6, "PolB" = 8, "AP_lyase" = 2
 )
 
-# Correct the legend labels mapping
 legend_labels <- c(
   "TS559" = "TS559",
   "aXPB"  = "\u2206aXPB",
@@ -336,25 +338,38 @@ legend_labels <- c(
   "AP_lyase" = "\u2206AP lyase"
 )
 
-# Strip labels (Top right is TS559, top left is empty)
-facet_labels <- setNames(c("", "TS559", paste0("TS559 vs \u2206", mutants)), facet_order)
+# clean mutant names for facet strips
+clean_mutants <- gsub("_", " ", mutants)
 
-# Re-calculate the labels to ensure they skip the BLANK_HOLDER
-ld50_map <- ld50_summary %>% mutate(Strain_chr = as.character(Strain))
+# facet strip labels
+facet_labels <- c(
+  "BLANK_HOLDER" = "",
+  "TS559" = "TS559",
+  setNames(
+    paste0("TS559 vs \u2206", clean_mutants),
+    mutants
+  )
+)
 
 labels_facets <- bind_rows(
-  # 1. Label for the TS559 facet (top right)
-  tibble(Facet = "TS559", Strain_chr = "TS559", y_pos = 95),
-  # 2. Labels for mutant facets (skip the first two in order: BLANK and TS559)
-  tibble(Facet = mutants, Strain_chr = mutants, y_pos = 70),
-  # 3. The background WT label for mutant facets
-  tibble(Facet = mutants, Strain_chr = "TS559", y_pos = 95)
+  tibble(Facet = "TS559", Strain_chr = "TS559", y_pos = 100),
+  tibble(Facet = mutants, Strain_chr = mutants, y_pos = 100)
 ) %>%
-  left_join(ld50_map, by = "Strain_chr") %>%
+  left_join(
+    ld50_summary %>%
+      mutate(Strain_chr = as.character(Strain)),
+    by = "Strain_chr"
+  ) %>%
   mutate(
-    label_html = pmap_chr(
-      list(Strain_chr, LD50_mean, LD50_sem, stars),
-      ~ fmt_html(..1, ..2, ..3, ..4)
+    clean_name = gsub("_", " ", Strain_chr),
+    display_name = case_when(
+      Strain_chr == "TS559" ~ "TS559",
+      TRUE ~ paste0("\u0394", clean_name)
+    ),
+    label_html = paste0(
+      "<b>", display_name, ": LD<sub>50</sub> = ",
+      round(LD50_mean, 1), " ± ", round(LD50_sem, 1), "</b>",
+      if_else(is.na(stars) | stars == "", "", paste0("<br>", stars))
     ),
     Facet = factor(Facet, levels = facet_order)
   )
@@ -362,57 +377,86 @@ labels_facets <- bind_rows(
 # 7. FINAL FITTED PLOT ---------------------------------------------------------
 
 uv_sens_fitted <- ggplot() +
+  geom_hline(yintercept = 50, linetype = "dashed", color = "grey40", linewidth = 0.6) +
+  
   geom_line(
     data = preds_facets,
     aes(x = UV, y = y, color = Strain, group = Strain),
-    linewidth = 1.4
+    linewidth = 1.3
   ) +
+  
   geom_point(
     data = means_facets,
     aes(x = UV, y = mean_surv, color = Strain, shape = Strain),
-    size = 3.5, stroke = 1.2
+    size = 3
   ) +
+  
   geom_errorbar(
     data = means_facets,
     aes(x = UV, ymin = mean_surv - se_surv, ymax = mean_surv + se_surv, color = Strain),
-    width = 0, linewidth = 0.7, alpha = 0.7, show.legend = FALSE
+    width = 0,
+    linewidth = 0.7,
+    alpha = 0.7,
+    show.legend = FALSE
   ) +
-  geom_hline(yintercept = 50, linetype = "dashed", alpha = 0.5) +
+  
   geom_vline(
     data = LD50_facets %>% filter(!is.na(LD50_mean)),
     aes(xintercept = LD50_mean, color = Strain),
-    linetype = "dashed", linewidth = 0.8, show.legend = FALSE
+    linetype = "dotted",
+    linewidth = 0.8,
+    alpha = 0.7,
+    show.legend = FALSE
   ) +
+  
   geom_richtext(
     data = labels_facets,
-    aes(x = 108, y = y_pos, label = label_html), # adjusted x slightly
-    hjust = 1, size = 3.8, fill = NA, label.color = NA,
-    inherit.aes = FALSE, fontface = "bold"
+    aes(x = 110, y = y_pos, label = label_html, color = "black"),
+    hjust = 1,
+    vjust = 1,
+    fill = NA,
+    label.color = NA,
+    size = 5.5,
+    fontface = "bold",
+    color ="black",
+    show.legend = FALSE
   ) +
+  
   scale_color_manual(values = pal, breaks = strain_order, labels = legend_labels) +
   scale_shape_manual(values = shape_map, breaks = strain_order, labels = legend_labels) +
-  scale_x_continuous(expand = c(0, 0), limits = c(0, 110), breaks = seq(0, 90, 10)) +
-  scale_y_continuous(expand = c(0, 0), limits = c(0, 105), breaks = seq(0, 100, 20)) +
+  scale_x_continuous(
+    breaks = seq(0, 90, 10),
+    limits = c(0, 110),
+    expand = c(0.02, 0)
+  ) +
+  scale_y_continuous(
+    breaks = seq(0, 100, 20),
+    limits = c(0, 105),
+    expand = c(0, 2)
+  ) +
   labs(
-    title = "UV Sensitivity: TS559 vs putative \u2206NER strains",
+    title = "UV Sensitivity: TS559 vs putative ∆NER strains",
     y = "% Survival",
     x = expression(bold("UV Dose (J/m"^2*")"))
   ) +
-  theme_minimal(base_size = 16) +
+  theme_bw() +
   theme(
+    plot.title = element_text(hjust = 0.5, face = "bold", size = 22, margin = margin(b = 15)),
+    axis.title = element_text(face = "bold", size = 18),
+    axis.text = element_text(size = 14, face = "bold", color = "black"),
     legend.position = "none",
-    plot.title = element_text(hjust = 0.5, face = "bold", size = 18),
-    axis.title = element_text(face = "bold"),
-    axis.text  = element_text(face = "bold", color = "black"),
-    strip.text = element_text(face = "bold", size = 16),
-    panel.border = element_rect(colour = "black", fill = NA, linewidth = 1.2),
+    strip.background = element_rect(fill = "grey95"),
+    strip.text = element_text(face = "bold", size = 18),
     panel.grid.minor = element_blank()
   ) +
-  # drop = FALSE is crucial to show the empty panel
-  facet_wrap(~ Facet, ncol = 2, labeller = labeller(Facet = facet_labels), drop = FALSE)
+  facet_wrap(
+    ~ Facet,
+    ncol = 2,
+    drop = FALSE,
+    labeller = labeller(Facet = facet_labels)
+  )
 
 print(uv_sens_fitted)
-
 ggsave(
   filename = "UV_sensitivity/∆NER/03_output/Figure_2_UV_Survival_Fitted.pdf",
   plot = uv_sens_fitted,
@@ -540,33 +584,43 @@ ld50_norm_data <- ld50_summary %>%
 # 7. GENERATE BAR PLOT ---------------------------------------------------------
 
 plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain)) +
-  geom_col(color = "black", alpha = 0.8) +
-  geom_errorbar(aes(ymin = pmax(0, LD50_norm - SE_norm), 
-                    ymax = LD50_norm + SE_norm), 
-                width = 0.2, linewidth = 1) +
-  # Add significance stars above bars 
-  geom_text(aes(y = LD50_norm + SE_norm + 0.05, label = stars), 
-            size = 6, fontface = "bold") +
-  # Reference line at 1.0 (TS559 level) 
-  geom_hline(yintercept = 1, linetype = "dashed") +
-  # We use the pal and legend_labels defined earlier in Section 6
-  scale_fill_manual(values = pal) + 
-  scale_x_discrete(labels = legend_labels) + # This applies the ∆ symbols
-  scale_y_continuous(expand = c(0, 0), limits = c(0, 1.25), breaks = seq(0, 1.2, 0.2)) +
-  labs(
-    title = "LD50 Values Normalized to TS559",
-    x = "Tko Strain",
-    y = "Normalized LD50 (TS559 = 1)"
+  geom_col(color = "black", alpha = 0.8, linewidth = 0.8, width = 0.6) +
+  geom_errorbar(
+    aes(
+      ymin = pmax(0, LD50_norm - SE_norm),
+      ymax = LD50_norm + SE_norm
+    ),
+    width = 0.2, linewidth = 1, color = "black"
   ) +
-  theme_minimal(base_size = 16) +
+  geom_text(
+    aes(y = LD50_norm + SE_norm + 0.05, label = stars),
+    size = 7, fontface = "bold", vjust = 0
+  ) +
+  geom_hline(yintercept = 1, linetype = "dashed", linewidth = 0.8, alpha = 0.6) +
+  scale_fill_manual(values = pal) +
+  scale_x_discrete(labels = legend_labels) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.1)),
+    limits = c(0, NA)
+  ) +
+  labs(
+    y = expression(bold("Relative LD"[50]*" (LD"[50]*" / TS559)")),
+    x = NULL
+  ) +
+  theme_minimal(base_size = 18) +
   theme(
     legend.position = "none",
-    axis.title = element_text(face = "bold"),
-    axis.text = element_text(face = "bold", color = "black"),
-    axis.text.x = element_text(angle = 45, hjust = 1),
-    plot.title = element_text(hjust = 0.5, face = "bold"),
-    panel.grid.minor = element_blank()
+    plot.title = element_text(hjust = 0.5, face = "bold", size = 24),
+    plot.subtitle = element_text(hjust = 0.5, size = 20),
+    axis.text = element_text(face = "bold", color = "black", size = 20),
+    axis.title = element_text(face = "bold", color = "black", size = 15),
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.line = element_line(color = "black", linewidth = 1)
   )
+
+print(plot_bars)
 
 # Display the bar plot
 print(plot_bars)
@@ -576,6 +630,7 @@ ggsave(
   "UV_sensitivity/∆NER/03_output/Normalized_LD50_BarPlot.pdf",
   plot = plot_bars,
   device = cairo_pdf,
-  width = 10,
-  height = 8
+  width = 11,
+  height = 4
 )
+

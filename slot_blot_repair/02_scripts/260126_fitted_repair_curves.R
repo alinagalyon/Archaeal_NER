@@ -193,7 +193,7 @@ kinetics_plot <- ggplot() +
 print(kinetics_plot)
 
 # --------------------------- 7. SAVE ------------------------------------------
-ggsave(out_pdf, plot = kinetics_plot, width = 12, height = 15, units = "in", device = cairo_pdf)
+ggsave(out_pdf, plot = kinetics_plot, width = 16, height = 14, units = "in", device = cairo_pdf)
 
 # --------------------------- 8. EXPORT CSV DATA -------------------------------
 
@@ -259,11 +259,11 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   scale_fill_manual(values = strain_colors) +
   scale_y_continuous(
     expand = expansion(mult = c(0, 0.1)), 
-    limits = c(0, NA) # Let it auto-scale based on the slowest repairer
+    limits = c(0, 10) # Let it auto-scale based on the slowest repairer
   ) +
   labs(
-    title = "Relative CPD Repair Efficiency",
-    subtitle = "Normalized to TS559",
+    #title = "Relative CPD Repair Efficiency",
+    #subtitle = "Normalized to TS559",
     y = expression(bold("Relative Repair Time (x"[50]*" / TS559)"))
   ) +
   theme_minimal(base_size = 18) +
@@ -273,17 +273,21 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
     plot.subtitle = element_text(hjust = 0.5, size = 20),
     axis.text  = element_text(face = "bold", color = "black", size = 20),
     axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    axis.title = element_text(face = "bold", color = "black", size = 15),
     panel.grid.major.x = element_blank(),
     panel.grid.minor = element_blank(),
     axis.line = element_line(color = "black", linewidth = 1)
   )
 
+print(plot_repair_bars)
 # 3. Save the Plot
 ggsave(
   filename = "slot_blot_repair/03_output/Normalized_Repair_x50_BarPlot.pdf",
   plot = plot_repair_bars,
   device = cairo_pdf, 
-  units = "in"
+  units = "in",
+  width = 11,
+  height = 4
 )
 
-print(plot_repair_bars)
+
