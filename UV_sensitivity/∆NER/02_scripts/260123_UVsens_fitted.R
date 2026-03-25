@@ -416,7 +416,7 @@ uv_sens_fitted <- ggplot() +
     vjust = 1,
     fill = NA,
     label.color = NA,
-    size = 5.5,
+    size = 7,
     fontface = "bold",
     color ="black",
     show.legend = FALSE
