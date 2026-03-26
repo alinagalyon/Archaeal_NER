@@ -1,10 +1,10 @@
 # ==============================================================================
-# Script Name: Figure 2 Summary table of putative Tko NER deletion strains
+# Script Name: Figure 2 Summary table of putative Tko NER strains
 # Project: UV Sensitivity Publication
 # Date: 2026-02-26
-# Description: This script summarizes the LD50 values, the time to repair 50% of 
-# CPDs after UV irradiation, the cell count/ survival when plated on 5 mM 5-FOA,
-# and the cell count/ survival when plated on 3 mM lovastatin.
+# Description: This script summarizes the LD50 values, the time to repair 50% of
+# CPDs after UV irradiation, the cell count/survival when plated on 5 mM 5-FOA,
+# and the cell count/survival when plated on 3 mM lovastatin.
 # ==============================================================================
 
 library(dplyr)
@@ -16,60 +16,82 @@ library(tidyr)
 
 # 1. HELPER FUNCTIONS ----------------------------------------------------------
 
-# Formats values as "Mean ± SEM stars" (HTML)
-# - tabular numbers + padding to help align ±
-# - significance stars smaller
-fmt_val_sem_stars <- function(val, sem, stars, digits = 1,
-                              w_val = 6, w_sem = 4, star_size = "80%") {
+fmt_val_sem_stars <- function(val, sem, stars, digits = 1, star_size = "80%") {
   if (is.na(val) || is.null(val)) return("---")
   
-  # stars smaller
   sig <- if (is.na(stars) || stars == "" || stars == "ns") {
     ""
   } else {
-    paste0(" <span style='font-size:", star_size, ";'>", stars, "</span>")
+    paste0(
+      " <span style='font-size:", star_size, "; vertical-align: baseline;'>",
+      stars,
+      "</span>"
+    )
   }
   
-  # padded numeric string to align visually (works best with right-align below)
-  num <- sprintf(
-    paste0("%", w_val, ".", digits, "f \u00B1 %", w_sem, ".", digits, "f"),
-    val, sem
-  )
+  val_txt <- formatC(val, format = "f", digits = digits)
+  sem_txt <- formatC(sem, format = "f", digits = digits)
   
-  # tabular numerals helps make digits same width
-  paste0("<span style='font-variant-numeric: tabular-nums;'>", num, "</span>", sig)
+  paste0(
+    "<div style='display:grid;",
+    "grid-template-columns:1fr auto 1fr;",
+    "align-items:baseline;",
+    "width:100%;",
+    "white-space:nowrap;",
+    "font-variant-numeric: tabular-nums;'>",
+    "<span style='justify-self:end; text-align:right;'>", val_txt, "</span>",
+    "<span style='justify-self:center; padding:0 0.15em;'>±</span>",
+    "<span style='justify-self:start; text-align:left;'>", sem_txt, sig, "</span>",
+    "</div>"
+  )
 }
 
-# PREPARE 10 SHADES OF BLUE -------------------------------------------------
-blue_10 <- colorRampPalette(c("#ffffff", brewer_pal(palette = "Blues")(9)))(10)
+# PREPARE COLOR PALETTES -------------------------------------------------------
+blue_10  <- colorRampPalette(c("#ffffff", brewer_pal(palette = "Blues")(9)))(10)
 green_10 <- colorRampPalette(c("#ffffff", brewer_pal(palette = "Greens")(9)))(10)
 
 # 2. DATA LOADING --------------------------------------------------------------
-uv_data     <- read_csv("UV_sensitivity/∆NER/03_output/UV_Sensitivity_LD50_Stats.csv", show_col_types = FALSE) %>%
+uv_data <- read_csv(
+  "UV_sensitivity/∆NER/03_output/UV_Sensitivity_LD50_Stats.csv",
+  show_col_types = FALSE
+) %>%
   dplyr::select(Strain, uv_val = LD50, uv_sem = SEM, uv_sig = Significance)
-repair_data <- read_csv("slot_blot_repair/03_output/Repair_Kinetics_Stats_Summary.csv", show_col_types = FALSE) %>%
+
+repair_data <- read_csv(
+  "slot_blot_repair/03_output/Repair_Kinetics_Stats_Summary.csv",
+  show_col_types = FALSE
+) %>%
   dplyr::select(Strain, rep_val = x50, rep_sem = SEM, rep_sig = stars)
-foa_data    <- read_csv("plated_mutagenesis/03_output/5foa_survival_stats.csv", show_col_types = FALSE) %>%
+
+foa_data <- read_csv(
+  "plated_mutagenesis/03_output/5foa_survival_stats.csv",
+  show_col_types = FALSE
+) %>%
   dplyr::select(Strain, foa_val = Avg_Survival, foa_sem = SEM, foa_sig = Significance)
-lova_data   <- read_csv("plated_mutagenesis/03_output/lova_survival_stats.csv", show_col_types = FALSE) %>%
+
+lova_data <- read_csv(
+  "plated_mutagenesis/03_output/lova_survival_stats.csv",
+  show_col_types = FALSE
+) %>%
   dplyr::select(Strain, lova_val = Avg_Survival, lova_sem = SEM, lova_sig = Significance)
 
 clean_strains <- function(df) {
-  df %>% dplyr::mutate(Strain = stringr::str_replace_all(Strain, "_", " "))
+  df %>%
+    mutate(Strain = str_replace_all(Strain, "_", " "))
 }
 
 # 3. ASSEMBLE TABLE DATA -------------------------------------------------------
 strain_meta <- tibble::tribble(
-  ~Strain_key,   ~Deletion,            ~Gene_id,   ~Group,
-  "TS559",       "TS559",              "",         "Baseline",
-  "∆aXPB",       "ΔaXPB",              "TK0928",   "Mutants",
-  "∆aXPD",       "ΔaXPD",              "TK0784",   "Mutants",
-  "∆aXPF",       "ΔaXPF",              "TK1021",   "Mutants",
-  "∆HAN",        "ΔHAN",               "TK0155",   "Mutants",
-  "∆Eta",        "ΔEta",               "TK0566",   "Mutants",
-  "∆aRNase J",   "ΔaRNase J",          "TK1469",   "Mutants",
-  "∆PolB",       "ΔPolB",              "TK0001",   "Mutants",
-  "∆AP lyase",   "ΔAP lyase",          "TK0353",   "Mutants"
+  ~Strain_key,   ~Tko_strain,   ~Group,
+  "TS559",       "TS559",       "Baseline",
+  "∆aXPB",       "ΔaXPB",       "Mutants",
+  "∆aXPD",       "ΔaXPD",       "Mutants",
+  "∆aXPF",       "ΔaXPF",       "Mutants",
+  "∆HAN",        "ΔHAN",        "Mutants",
+  "∆Eta",        "ΔEta",        "Mutants",
+  "∆aRNase J",   "ΔaRNase J",   "Mutants",
+  "∆PolB",       "ΔPolB",       "Mutants",
+  "∆AP lyase",   "ΔAP lyase",   "Mutants"
 )
 
 table_df <- strain_meta %>%
@@ -78,21 +100,25 @@ table_df <- strain_meta %>%
   left_join(clean_strains(foa_data),    by = c("Strain_key" = "Strain")) %>%
   left_join(clean_strains(lova_data),   by = c("Strain_key" = "Strain")) %>%
   mutate(
-    # widths tuned per column to align visually
-    txt_uv   = mapply(fmt_val_sem_stars, uv_val,   uv_sem,   uv_sig,   MoreArgs = list(digits = 1, w_val = 5, w_sem = 4)),
-    txt_rep  = mapply(fmt_val_sem_stars, rep_val,  rep_sem,  rep_sig,  MoreArgs = list(digits = 0, w_val = 4, w_sem = 3)),
-    txt_foa  = mapply(fmt_val_sem_stars, foa_val,  foa_sem,  foa_sig,  MoreArgs = list(digits = 0, w_val = 4, w_sem = 3)),
-    txt_lova = mapply(fmt_val_sem_stars, lova_val, lova_sem, lova_sig, MoreArgs = list(digits = 0, w_val = 4, w_sem = 3))
+    txt_uv   = mapply(fmt_val_sem_stars, uv_val,   uv_sem,   uv_sig,
+                      MoreArgs = list(digits = 1)),
+    txt_rep  = mapply(fmt_val_sem_stars, rep_val,  rep_sem,  rep_sig,
+                      MoreArgs = list(digits = 0)),
+    txt_foa  = mapply(fmt_val_sem_stars, foa_val,  foa_sem,  foa_sig,
+                      MoreArgs = list(digits = 0)),
+    txt_lova = mapply(fmt_val_sem_stars, lova_val, lova_sem, lova_sig,
+                      MoreArgs = list(digits = 0))
   ) %>%
   dplyr::select(
     Group,
-    `Tko strain` = Deletion, 
-    `Gene ID` = Gene_id,
-    uv_val, txt_uv, 
-    rep_val, txt_rep, 
-    foa_val, txt_foa, 
+    Tko_strain,
+    uv_val, txt_uv,
+    rep_val, txt_rep,
+    foa_val, txt_foa,
     lova_val, txt_lova
   )
+
+names(table_df)
 
 # 4. GENERATE BINNED HEATMAP TABLE ---------------------------------------------
 legend_bins_html <- function(colors, label_left = "Low", label_right = "High", title = "") {
@@ -114,9 +140,9 @@ legend_bins_html <- function(colors, label_left = "Low", label_right = "High", t
 
 legend_uv_html <- legend_bins_html(
   green_10,
-  "Higher LD50",
-  "Lower LD50",
-  "UVC LD50:"
+  "Higher LD<sub>50</sub>",
+  "Lower LD<sub>50</sub>",
+  "UVC LD<sub>50</sub>:"
 )
 legend_high_html <- legend_bins_html(blue_10, "Lower Value", "Higher Value", "Repair/Survival/Mutagenesis:")
 
@@ -152,7 +178,7 @@ summary_heatmap <- table_df %>%
   tab_style(
     style = cell_text(weight = "bold"),
     locations = list(
-      cells_body(columns = `Tko strain`),
+      cells_body(columns = `Tko_strain`),
       cells_row_groups()
     )
   ) %>%
@@ -161,11 +187,11 @@ summary_heatmap <- table_df %>%
   # Your baseline manual fill (kept)
   tab_style(
     style = cell_fill(color = rev(blue_10)[1]), 
-    locations = cells_body(columns = txt_uv, rows = `Tko strain` == "TS559")
+    locations = cells_body(columns = txt_uv, rows = `Tko_strain` == "TS559")
   ) %>%
   tab_style(
     style = cell_fill(color = blue_10[1]), 
-    locations = cells_body(columns = c(txt_rep, txt_foa, txt_lova), rows = `Tko strain` == "TS559")
+    locations = cells_body(columns = c(txt_rep, txt_foa, txt_lova), rows = `Tko_strain` == "TS559")
   ) %>%
   
   # Heatmap Coloring (kept)
@@ -190,8 +216,10 @@ summary_heatmap <- table_df %>%
     na_color = "white"
   ) %>%
   
-  # ✅ Align ± values: right-align numeric text columns
-  cols_align(align = "right", columns = c(txt_uv, txt_rep, txt_foa, txt_lova)) %>%
+  cols_align(
+    align = "center",
+    columns = c(txt_uv, txt_rep, txt_foa, txt_lova)
+  ) %>%
   
   # TOP ALIGNMENT (kept)
   tab_style(
@@ -200,8 +228,8 @@ summary_heatmap <- table_df %>%
   ) %>%
   
   cols_label(
-    `Tko strain` = html("<i>T. kodakarensis</i><br>strain"),
-    `Gene ID`    = html("Gene ID"),
+    `Tko_strain` = html("<i>T. kodakarensis</i><br>strain"),
+    #`Gene ID`    = html("Gene ID"),
     txt_uv       = html("UVC<br>LD<sub>50</sub> (J/m<sup>2</sup>)"),
     txt_rep      = html("CPD repair<br>x<sub>50</sub> (min)"),
     txt_foa      = html("5-FOA<br>/10<sup>7</sup> CFUs"),
@@ -213,15 +241,15 @@ summary_heatmap <- table_df %>%
   ) %>%
   
   cols_width(
-    `Tko strain` ~ px(130),
-    `Gene ID` ~ px(80),
+    `Tko_strain` ~ px(130),
+    #`Gene ID` ~ px(80),
     txt_uv ~ px(110),
     txt_rep ~ px(110),
     txt_foa ~ px(110),
     txt_lova ~ px(110)
   ) %>%
   
-  cols_align(align = "center", columns = c(`Tko strain`, `Gene ID`)) %>%
+  cols_align(align = "center", columns = c(`Tko_strain`)) %>%
   
   tab_options(
     table.font.size = px(13),
@@ -261,7 +289,7 @@ bin_table <- table_df %>%
     lova_bin = cut(lova_val, breaks = lova_breaks, include.lowest = TRUE)
   ) %>%
   select(
-    Strain = `Tko strain`,
+    Strain = `Tko_strain`,
     uv_val, uv_bin,
     rep_val, rep_bin,
     foa_val, foa_bin,

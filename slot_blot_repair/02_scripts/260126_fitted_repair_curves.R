@@ -199,14 +199,14 @@ ggsave(out_pdf, plot = kinetics_plot, width = 16, height = 14, units = "in", dev
 
 csv_output <- results %>%
   mutate(
-    # Use the strain-level x50 as the LD50 value
-    LD50 = round(x50_strain, 2),
+    # Use the strain-level x50 as the x50 value
+    x50 = round(x50_strain, 2),
     # SEM is the SE we calculated from replicates
     SEM = round(SE, 2),
     # Round p-value for readability, but keep scientific for small numbers
     `p-value` = format.pval(pval, digits = 3)
   ) %>%
-  dplyr::select(Strain, LD50, SEM, `p-value`, stars)
+  dplyr::select(Strain, x50, SEM, `p-value`, stars)
 
 # Define the output path
 out_csv <- "slot_blot_repair/03_output/Repair_Kinetics_Stats_Summary.csv"
@@ -222,13 +222,13 @@ print(csv_output)
 # --------------------------- 9. NORMALIZED BAR PLOT ---------------------------
 
 # 1. Prepare Normalized Data
-ld50_ts_val <- results$x50_strain[results$Strain == "TS559"]
+x50_ts_val <- results$x50_strain[results$Strain == "TS559"]
 
 repair_norm_data <- results %>%
   mutate(
     # Normalize the x50 and the SE
-    x50_norm = x50_strain / ld50_ts_val,
-    SE_norm  = SE / ld50_ts_val,
+    x50_norm = x50_strain / x50_ts_val,
+    SE_norm  = SE / x50_ts_val,
     # Clean up names for the X-axis (remove the Delta for cleaner labels if desired)
     Strain_Label = gsub("∆", "", Strain)
   ) %>%
