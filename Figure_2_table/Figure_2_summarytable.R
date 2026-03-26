@@ -281,7 +281,7 @@ bin_table <- table_df %>%
     foa_bin  = cut(foa_val,  breaks = foa_breaks,  include.lowest = TRUE),
     lova_bin = cut(lova_val, breaks = lova_breaks, include.lowest = TRUE)
   ) %>%
-  select(
+  dplyr::select(
     Strain = `Tko_strain`,
     uv_val, uv_bin,
     rep_val, rep_bin,
