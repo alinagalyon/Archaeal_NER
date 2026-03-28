@@ -240,7 +240,7 @@ ld50_summary <- fits_rep %>%
     .groups = "drop"
   )
 
-# Optional: choose a strain-level "model used" by majority vote across reps
+# choose a strain-level "model used" by majority vote across reps
 model_by_strain <- fits_rep %>%
   filter(!is.na(ModelUsed)) %>%
   group_by(Strain) %>%
@@ -248,12 +248,11 @@ model_by_strain <- fits_rep %>%
   slice_max(order_by = n, n = 1, with_ties = FALSE) %>%
   ungroup()
 
-# 4. FIT MEAN CURVES FOR PLOTTING (keeps your smooth curves) -------------------
+# 4. FIT MEAN CURVES FOR PLOTTING -------------------
 
 fits_mean <- df_ss %>%
   group_by(Strain) %>%
   group_map(~{
-    # here, dat has mean_surv by UV per strain
     dat <- .x %>% transmute(UV = UV, Surv = mean_surv)
     res <- fit_one(dat, x = "UV", y = "Surv")
     tibble(
@@ -274,7 +273,7 @@ preds_all <- fits_mean %>%
 
 # 5. FACET DATA CONSTRUCTION ---------------------------------------------------
 
-facet_order <- c("BLANK_HOLDER", "TS559", mutants)
+facet_order <- c("TS559", mutants)
 
 # Duplicate TS559 into every mutant facet for direct comparison
 preds_facets <- bind_rows(
@@ -343,7 +342,6 @@ clean_mutants <- gsub("_", " ", mutants)
 
 # facet strip labels
 facet_labels <- c(
-  "BLANK_HOLDER" = "",
   "TS559" = "TS559",
   setNames(
     paste0("TS559 vs \u2206", clean_mutants),
@@ -582,6 +580,11 @@ ld50_norm_data <- ld50_summary %>%
   )
 
 # 7. GENERATE BAR PLOT ---------------------------------------------------------
+ld50_norm_data <- ld50_norm_data %>%
+  mutate(
+    label_y_num = LD50_norm + SE_norm +
+      if_else(Strain %in% c("TS559", "∆AP lyase"), 0.1, 0.15)
+  )
 
 plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain)) +
   geom_col(color = "black", alpha = 0.8, linewidth = 0.8, width = 0.6) +
@@ -595,6 +598,10 @@ plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain
   geom_text(
     aes(y = LD50_norm + SE_norm + 0.05, label = stars),
     size = 7, fontface = "bold", vjust = 0
+  ) +
+  geom_text(
+    aes(y = label_y_num, label = round(LD50_norm, digits = 3)),
+    size = 8, fontface = "bold"
   ) +
   geom_hline(yintercept = 1, linetype = "dashed", linewidth = 0.8, alpha = 0.6) +
   scale_fill_manual(values = pal) +
@@ -618,8 +625,6 @@ plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain
     panel.border  = element_rect(colour = "white", fill = NA, linewidth = 1.5),
     panel.grid.minor = element_blank()
   )
-
-print(plot_bars)
 
 # Display the bar plot
 print(plot_bars)
