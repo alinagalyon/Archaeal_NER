@@ -77,6 +77,19 @@ df_ss <- df %>%
   )
 
 # 4. VISUALIZATION -------------------------------------------------------------
+x_labels <- c(
+  "TS559" = "TS559",
+  "∆Eta" = "∆Eta",
+  "∆aXPB" = "∆aXPB",
+  "∆aXPD" = "∆aXPD",
+  "∆aXPF" = "∆aXPF",
+  "∆HAN" = "∆HAN",
+  "∆aRNase J" = "∆aRNase J",
+  "∆PolB" = "∆PolB",
+  "∆AP lyase" = "∆AP lyase",
+  "∆5mC RNA Mtase" = "∆5mC\nRNA Mtase"
+)
+
 lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   
   # Boxplot & jittered biological replicates
@@ -96,21 +109,29 @@ lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   scale_color_manual(values = strain_colors) +
   # Updated y-scale limits for the 0-1000 range
   scale_y_continuous(limits = c(0, 200), breaks = seq(0, 210, 25), expand = c(0, 0)) +
+  scale_x_discrete(labels = x_labels) +
   
   # Labels, title, & theme
   labs(
     #title = bquote(bold("Lovastatin survival (3 µM) per million cells")),
     #subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
     x = "", 
-    y = "Survival Count"
+    y = "Survival Count<br><span style='font-weight:700;'>(per 10<sup>6</sup> cells)</span>"
   ) +
   theme_minimal() +
   theme(
     plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
     plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
-    axis.title    = element_text(face = 'bold', size = 28),
-    axis.text     = element_text(size = 20, face = 'bold', color = "black"),
-    axis.text.x   = element_text(angle = 45, hjust = 1),
+    axis.title.y = ggtext::element_markdown(size = 28, face = "bold"),
+    axis.title.x = element_text(face = "bold", size = 28),
+    axis.text.y   = element_text(size = 23, face = "bold", color = "black"),
+    axis.text.x   = element_text(
+      size = 23,
+      face = "bold",
+      color = "black",
+      angle = 45,
+      hjust = 1
+    ),
     legend.position = "none",
     panel.border    = element_blank(),              
     axis.line       = element_line(color = "black", linewidth = 1),  

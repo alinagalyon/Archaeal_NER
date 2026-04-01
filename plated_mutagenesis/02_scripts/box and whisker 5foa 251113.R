@@ -90,47 +90,64 @@ df_ss <- df %>%
   )
 
 # 5. VISUALIZATION -------------------------------------------------------------
+x_labels <- c(
+  "TS559" = "TS559",
+  "∆Eta" = "∆Eta",
+  "∆aXPB" = "∆aXPB",
+  "∆aXPD" = "∆aXPD",
+  "∆aXPF" = "∆aXPF",
+  "∆HAN" = "∆HAN",
+  "∆aRNase J" = "∆aRNase J",
+  "∆PolB" = "∆PolB",
+  "∆AP lyase" = "∆AP lyase",
+  "∆5mC RNA Mtase" = "∆5mC\nRNA Mtase"
+)
 
 foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
-  
-  # Boxplot & jittered biological replicates
   geom_boxplot(outlier.shape = NA, alpha = 0.5, color = "black", linewidth = 0.8) +
   geom_jitter(aes(color = Strain), width = 0.15, size = 3, alpha = 0.7) +
-  
-  # Add median labels 
-  geom_text(data = df_ss, aes(x = Strain, y = label_y, label = label_txt),
-            size = 7, fontface = "bold", vjust = 0.5, color = "black") +
-  
-  # Add significance stars
-  geom_text(data = sig_data, aes(x = Strain, y = y_pos, label = stars),
-            size = 10, fontface = "bold", color = "black", inherit.aes = FALSE) +
-  
-  # Scales
+  geom_text(
+    data = df_ss,
+    aes(x = Strain, y = label_y, label = label_txt),
+    size = 7, fontface = "bold", vjust = 0.5, color = "black"
+  ) +
+  geom_text(
+    data = sig_data,
+    aes(x = Strain, y = y_pos, label = stars),
+    size = 10, fontface = "bold", color = "black", inherit.aes = FALSE
+  ) +
   scale_fill_manual(values = strain_colors) +
   scale_color_manual(values = strain_colors) +
-  # Updated y-scale limits for the 0-1000 range
-  scale_y_continuous(limits = c(0, 1150), breaks = seq(0, 1000, 200), expand = c(0, 0)) +
-  
-  # Labels, title, & theme
+  scale_x_discrete(labels = x_labels) +
+  scale_y_continuous(
+    limits = c(0, 1150),
+    breaks = seq(0, 1000, 200),
+    expand = c(0, 0)
+  ) +
   labs(
-    #title = bquote(bold("5-FOA survival (5 mM) per million cells")),
-    #subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
-    x = "", 
-    y = "Survival Count"
+    x = "",
+    y = "Survival Count<br><span style='font-weight:700;'>(per 10<sup>7</sup> cells)</span>"
   ) +
   theme_minimal() +
   theme(
-    plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
+    plot.title    = element_text(face = "bold", size = 26, hjust = 0.5),
     plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
-    axis.title    = element_text(face = 'bold', size = 28),
-    axis.text     = element_text(size = 20, face = 'bold', color = "black"),
-    axis.text.x   = element_text(angle = 45, hjust = 1),
+    axis.title.y  = ggtext::element_markdown(size = 28, face = "bold"),
+    axis.title.x  = element_text(face = "bold", size = 28),
+    axis.text.y   = element_text(size = 23, face = "bold", color = "black"),
+    axis.text.x   = element_text(
+      size = 23,
+      face = "bold",
+      color = "black",
+      angle = 45,
+      hjust = 1,
+      lineheight = 0.9
+    ),
     legend.position = "none",
-    panel.border    = element_blank(),              # remove full box
-    axis.line       = element_line(color = "black", linewidth = 1),  # add axes only
+    panel.border    = element_blank(),
+    axis.line       = element_line(color = "black", linewidth = 1),
     panel.grid.minor = element_blank()
   )
-
 # Display
 print(foa_survival_plot)
 

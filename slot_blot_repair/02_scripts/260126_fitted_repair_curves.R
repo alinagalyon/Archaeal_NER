@@ -131,9 +131,7 @@ results <- results %>%
 
 # ------------------------- 5. FACET MAPPING -----------------------------------
 
-# Define the order: Blank first (" "), then TS559 (Top Right), then mutants
-# Since ncol = 2, " " is at (1,1) and "TS559" is at (1,2)
-facet_order <- c(" ", "TS559", mutants)
+facet_order <- c( "TS559", mutants)
 
 preds_facets <- bind_rows(
   results %>% dplyr::select(Strain, preds) %>% unnest(preds) %>% filter(Strain == "TS559") %>% mutate(Facet = "TS559"),
@@ -246,10 +244,14 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
     width = 0.2, linewidth = 1, color = "black"
   ) +
   
-  # Add Significance Stars
+  # Add Significance Stars and repair time labels
   geom_text(
     aes(y = x50_norm + SE_norm + 0.05, label = stars), 
     size = 7, fontface = "bold", vjust = 0
+  ) +
+  geom_text(
+    aes(y = x50_norm + SE_norm + 0.6, label = round(x50_norm, digits = 3)),
+    size = 8, fontface = "bold"
   ) +
   
   # Add a reference line at 1.0 (TS559 level)
@@ -259,7 +261,7 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   scale_fill_manual(values = strain_colors) +
   scale_y_continuous(
     expand = expansion(mult = c(0, 0.1)), 
-    limits = c(0, 8) # Let it auto-scale based on the slowest repairer
+    limits = c(0, 9) # Let it auto-scale based on the slowest repairer
   ) +
   labs(
     #title = "Relative CPD Repair Efficiency",
@@ -271,10 +273,11 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
     plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
     plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
     axis.title    = element_text(face = 'bold', size = 28),
-    axis.text     = element_text(size = 20, face = 'bold', color = "black"),
+    axis.text     = element_text(size = 23, face = 'bold', color = "black"),
     axis.text.x   = element_text(angle = 45, hjust = 1),
     legend.position = "none",
-    panel.border  = element_rect(colour = "white", fill = NA, linewidth = 1.5),
+    panel.border    = element_blank(),              
+    axis.line       = element_line(color = "black", linewidth = 1), 
     panel.grid.minor = element_blank()
   )
 

@@ -192,7 +192,7 @@ p_to_stars <- function(p) {
     p < 0.001 ~ "***",
     p < 0.01  ~ "**",
     p < 0.05  ~ "*",
-    TRUE ~ ""
+    TRUE ~ "ns"
   )
 }
 
@@ -573,9 +573,7 @@ se_ts  <- ts_ref$LD50_sem
 ld50_norm_data <- ld50_summary %>%
   mutate(
     LD50_norm = LD50_mean / ld_ts,
-    # Propagation of error for the ratio 
-    SE_norm = ifelse(Strain == "TS559", 0, 
-                     sqrt((LD50_sem/ld_ts)^2 + (LD50_mean * se_ts / ld_ts^2)^2)),
+    SE_norm = LD50_sem / ld_ts,
     Strain = factor(Strain, levels = strain_order)
   )
 
@@ -583,7 +581,7 @@ ld50_norm_data <- ld50_summary %>%
 ld50_norm_data <- ld50_norm_data %>%
   mutate(
     label_y_num = LD50_norm + SE_norm +
-      if_else(Strain %in% c("TS559", "∆AP lyase"), 0.1, 0.15)
+      if_else(as.character(Strain) %in% c("TS559"), 0.05, 0.14)
   )
 
 plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain)) +
@@ -619,10 +617,11 @@ plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain
     plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
     plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
     axis.title    = element_text(face = 'bold', size = 28),
-    axis.text     = element_text(size = 20, face = 'bold', color = "black"),
+    axis.text     = element_text(size = 23, face = 'bold', color = "black"),
     axis.text.x   = element_text(angle = 45, hjust = 1),
     legend.position = "none",
-    panel.border  = element_rect(colour = "white", fill = NA, linewidth = 1.5),
+    panel.border    = element_blank(),              
+    axis.line       = element_line(color = "black", linewidth = 1), 
     panel.grid.minor = element_blank()
   )
 
