@@ -1,7 +1,25 @@
 # ==============================================================================
-# CPD Repair Kinetics — Final Version with Custom Palette & "ns" Stats
+# Script Name: CPD Repair Kinetics Fitting & x50 Analysis
+# Project: Archaeal NER – CPD Repair Dynamics
+# Description:
+#   1) Fits single- vs bi-exponential decay models to CPD repair kinetics
+#      (AIC-based selection; bi-exp only if >2 AIC points better)
+#   2) Computes x50 (time to 50% CPD signal remaining) using root-finding
+#      on the selected model
+#   3) Calculates x50 PER BIOLOGICAL REPLICATE and summarises across replicates
+#      (strain-level fit + SEM)
+#   4) Performs statistical comparisons vs TS559 (Z-test + significance stars)
+#   5) Generates publication-quality faceted repair kinetics plots with
+#      fitted curves, x50 vertical lines, and annotations
+#   6) Exports summary statistics table (x50, SEM, p-value, significance)
+#   7) Produces normalized bar plot of relative repair time (x50 / TS559)
+#
+# Notes:
+#   - Fits are performed using nonlinear least squares (nlsLM)
+#   - Both replicate-level and strain-level fits are computed
+#   - x50 defined as time at which fitted curve crosses 50% of t0 intensity
+#   - TS559 curve duplicated across facets for visual comparison
 # ==============================================================================
-
 suppressPackageStartupMessages({
   library(tidyverse)
   library(minpack.lm)
