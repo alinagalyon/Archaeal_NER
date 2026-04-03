@@ -315,9 +315,9 @@ pal <- c(
   "aXPF" = "gold1",
   "HAN" = "steelblue3",
   "Eta" = "plum",
-  "aRNase_J" = "coral1",
+  "aRNase_J" = "red2",
   "PolB" = "lightsalmon",
-  "AP_lyase" = "darkgreen"
+  "AP_lyase" = "mediumpurple4"
 )
 
 shape_map <- c(
@@ -585,7 +585,7 @@ ld50_norm_data <- ld50_norm_data %>%
   )
 
 plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain)) +
-  geom_col(color = "black", alpha = 0.8, linewidth = 0.8, width = 0.6) +
+  geom_col(color = "black", alpha = 0.85, linewidth = 0.8, width = 0.6) +
   geom_errorbar(
     aes(
       ymin = pmax(0, LD50_norm - SE_norm),

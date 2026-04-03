@@ -12,25 +12,32 @@ library(tidyverse)
 
 # Define order and colors:
 strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", 
-                  "∆HAN","∆Eta", "∆aRNase J", "∆PolB", "∆5mC RNA Mtase")
+                  "∆HAN", "∆Eta", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
+
+# Manually set strain order and colors
+strain_order <- c("TS559", "∆Eta", "∆aXPB", "∆aXPD", "∆aXPF", 
+                  "∆HAN", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
+
 
 strain_colors <- c(
-  "TS559"     = "black", 
-  "∆aXPB"     = "darkturquoise", 
-  "∆aXPD"     = "palegreen4", 
-  "∆aXPF"     = "gold1", 
-  "∆HAN"      = "steelblue3",
-  "∆Eta"      = "plum",
-  "∆aRNase J" = "coral1", 
-  "∆PolB"     = "lightsalmon",
+  "TS559"          = "black", 
+  "∆aXPB"          = "darkturquoise", 
+  "∆aXPD"          = "palegreen4", 
+  "∆aXPF"          = "gold1", 
+  "∆HAN"           = "steelblue3", 
+  "∆Eta"           = "plum",
+  "∆aRNase J"      = "red2", 
+  "∆PolB"          = "lightsalmon",
+  "∆AP lyase"      = "mediumpurple4", 
   "∆5mC RNA Mtase" = "darkolivegreen4"
 )
+
 # Load the data and normalize strain names 
 df <- read.csv("plated_mutagenesis/01_input/250326_lova_data.csv") %>%
   mutate(
     Strain = stringr::str_trim(Strain),
     # Ensure the CSV names match your requested order names exactly
-    Strain = dplyr::recode(Strain, "∆aRNase_J" = "∆aRNase J", "∆5mc_RNA_Mtase" = "∆5mC RNA Mtase"),
+    Strain = dplyr::recode(Strain, "∆aRNase_J" = "∆aRNase J", "∆5mc_RNA_Mtase" = "∆5mC RNA Mtase", "∆AP_lyase" = "∆AP lyase"),
     Surv   = as.numeric(Surv)
   ) %>%
   drop_na(Strain, Surv) %>%
@@ -93,7 +100,7 @@ x_labels <- c(
 lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   
   # Boxplot & jittered biological replicates
-  geom_boxplot(outlier.shape = NA, alpha = 0.5, color = "black", linewidth = 0.8) +
+  geom_boxplot(outlier.shape = NA, alpha = 0.85, color = "black", linewidth = 0.8) +
   geom_jitter(aes(color = Strain), width = 0.15, size = 3, alpha = 0.7) +
   
   # Add median labels 

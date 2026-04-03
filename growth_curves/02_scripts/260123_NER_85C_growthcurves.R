@@ -45,7 +45,7 @@ legend_labels <- c(
 pal_growth <- c(
   "TS559" = "black", "aXPB" = "darkturquoise", "aXPD" = "palegreen4", 
   "aXPF" = "gold2", "HAN" = "steelblue3", "Eta" = "plum", 
-  "PolB" = "lightsalmon", "aRNase_J" = "coral1"
+  "PolB" = "lightsalmon", "aRNase_J" = "red2"
 )
 
 growth_plot <- ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Strain, fill = Strain, group = Strain)) +

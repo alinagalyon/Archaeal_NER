@@ -11,7 +11,7 @@ library(tidyverse)
 # 1. SETUP ORDER AND COLORS ---------------------------------------------------
 
 
-# Updated order to include all strains present in the 5-FOA dataset
+# Define order and colors:
 strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", 
                   "∆HAN", "∆Eta", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
 
@@ -27,7 +27,7 @@ strain_colors <- c(
   "∆aXPF"          = "gold1", 
   "∆HAN"           = "steelblue3", 
   "∆Eta"           = "plum",
-  "∆aRNase J"      = "coral1", 
+  "∆aRNase J"      = "red2", 
   "∆PolB"          = "lightsalmon",
   "∆AP lyase"      = "mediumpurple4", 
   "∆5mC RNA Mtase" = "darkolivegreen4"
@@ -104,7 +104,7 @@ x_labels <- c(
 )
 
 foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
-  geom_boxplot(outlier.shape = NA, alpha = 0.5, color = "black", linewidth = 0.8) +
+  geom_boxplot(outlier.shape = NA, alpha = 0.85, color = "black", linewidth = 0.8) +
   geom_jitter(aes(color = Strain), width = 0.15, size = 3, alpha = 0.7) +
   geom_text(
     data = df_ss,

@@ -41,9 +41,9 @@ strain_colors <- c(
   "∆aXPF"      = "gold1", 
   "∆HAN"       = "steelblue3",
   "∆Eta"       = "plum",
-  "∆aRNase J"  = "coral1", 
+  "∆aRNase J"  = "red2", 
   "∆PolB"      = "lightsalmon",
-  "AP lyase"  =  "darkgreen"
+  "AP lyase"  =  "mediumpurple4"
 )
 
 raw <- read.csv(infile)
@@ -254,7 +254,7 @@ repair_norm_data <- results %>%
 # 2. Plotting
 plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill = Strain)) +
   # Draw the bars (skinnier and taller as per your previous preference)
-  geom_col(color = "black", alpha = 0.8, linewidth = 0.8, width = 0.6) + 
+  geom_col(color = "black", alpha = 0.85, linewidth = 0.8, width = 0.6) + 
   
   # Add Error Bars
   geom_errorbar(
