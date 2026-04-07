@@ -15,9 +15,6 @@ library(tidyverse)
 strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", 
                   "∆HAN", "∆Eta", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
 
-# Manually set strain order and colors
-strain_order <- c("TS559", "∆Eta", "∆aXPB", "∆aXPD", "∆aXPF", 
-                  "∆HAN", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
 
 
 strain_colors <- c(
@@ -126,7 +123,7 @@ foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
   ) +
   labs(
     x = "",
-    y = "Survival Count<br><span style='font-weight:700;'>(per 10<sup>7</sup> cells)</span>"
+    y = "5-FOA-resistant colonies <br><span style='font-weight:700;'>(per 10<sup>7</sup> cells)</span>"
   ) +
   theme_minimal() +
   theme(

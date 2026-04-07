@@ -240,6 +240,17 @@ print(csv_output)
 # 1. Prepare Normalized Data
 x50_ts_val <- results$x50_strain[results$Strain == "TS559"]
 
+# Replicate-level normalized points
+repair_norm_points <- rep_results %>%
+  mutate(
+    x50_norm_rep = x50 / x50_ts_val,
+    Strain = factor(Strain, levels = names(strain_colors))
+  ) %>%
+  filter(!is.na(x50_norm_rep)) %>%
+  group_by(Strain) %>%
+  mutate(point_id = row_number()) %>%
+  ungroup()
+
 repair_norm_data <- results %>%
   mutate(
     # Normalize the x50 and the SE
@@ -264,12 +275,26 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   
   # Add Significance Stars and repair time labels
   geom_text(
-    aes(y = x50_norm + SE_norm + 0.05, label = stars), 
+    aes(y = x50_norm + SE_norm + 0.9, label = stars), 
     size = 7, fontface = "bold", vjust = 0
   ) +
   geom_text(
-    aes(y = x50_norm + SE_norm + 0.6, label = round(x50_norm, digits = 3)),
+    aes(y = x50_norm + SE_norm + 0.7, label = round(x50_norm, digits = 3)),
     size = 8, fontface = "bold"
+  ) +
+  geom_point(
+    data = repair_norm_points,
+    aes(
+      x = Strain,
+      y = x50_norm_rep,
+      fill = Strain
+    ),
+    position = position_jitter(width = 0.2, height = 0),
+    inherit.aes = FALSE,
+    shape = 21,
+    size = 2,
+    stroke = 1,
+    color = "black"
   ) +
   
   # Add a reference line at 1.0 (TS559 level)
@@ -284,13 +309,14 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   labs(
     #title = "Relative CPD Repair Efficiency",
     #subtitle = "Normalized to TS559",
-    y = expression(bold("Relative Repair Time (x"[50]*" / TS559)"))
+    y = "<b>Relative x<sub>50</sub> Repair Time</b>"
   ) +
   theme_minimal(base_size = 18) +
   theme(
     plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
     plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
     axis.title    = element_text(face = 'bold', size = 28),
+    axis.title.y = element_markdown(), 
     axis.text     = element_text(size = 23, face = 'bold', color = "black"),
     axis.text.x   = element_text(angle = 45, hjust = 1),
     legend.position = "none",

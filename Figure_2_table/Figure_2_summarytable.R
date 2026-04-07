@@ -142,18 +142,18 @@ legend_uv_html <- legend_bins_html(
   green_10,
   "Higher LD<sub>50</sub>",
   "Lower LD<sub>50</sub>",
-  "UVC LD<sub>50</sub>:"
+  "UV LD<sub>50</sub>:"
 )
 legend_high_html <- legend_bins_html(blue_10, "Lower Value", "Higher Value", "Repair/Survival/Mutagenesis:")
 
 footer_notes_html <- paste0(
   "<div style='margin-top:10px; padding-top:8px; border-top: 1px solid #eee; font-size:11px; color:#444; line-height:1.4;'>",
   "<b>Notes:</b> Bins represent 10% increments of the total data range for each column. ",
-  "Values are Mean \u00B1 SEM. ",
+  "Values are Mean \u00B1 SEM. <br>",
   "5-FOA and lovastatin columns represent the number of surviving colonies per ",
   "10<sup>7</sup> CFUs (5-FOA) or 10<sup>6</sup> CFUs (lovastatin). <br>",
   "<b>Significance:</b> Comparisons vs TS559 using Dunnett's test: ",
-  "* <i>p</i> < 0.05, ** < 0.01, *** < 0.001, **** < 0.0001, <i>ns</i> = non-significant.",
+  "* <i>p</i> < 0.05, ** < 0.01, *** < 0.001, **** < 0.0001",
   "</div>"
 )
 
@@ -230,7 +230,7 @@ summary_heatmap <- table_df %>%
   cols_label(
     `Tko_strain` = html("<i>T. kodakarensis</i><br>strain"),
     #`Gene ID`    = html("Gene ID"),
-    txt_uv       = html("UVC<br>LD<sub>50</sub> (J/m<sup>2</sup>)"),
+    txt_uv       = html("UV<br>LD<sub>50</sub> (J/m<sup>2</sup>)"),
     txt_rep      = html("CPD repair<br>x<sub>50</sub> (min)"),
     txt_foa      = html("5-FOA<br>/10<sup>7</sup> CFUs"),
     txt_lova     = html("Lovastatin<br>/10<sup>6</sup> CFUs")
@@ -254,7 +254,8 @@ summary_heatmap <- table_df %>%
   tab_options(
     table.font.size = px(13),
     column_labels.font.weight = "bold",
-    heading.title.font.size = px(16)
+    heading.title.font.size = px(16),
+    table.font.names = "Arial"
   )
 
 # Display

@@ -78,7 +78,7 @@ df_ss <- df %>%
       Strain %in% c("∆aXPB") ~ median_surv -6,
       Strain %in% c("∆Eta", "∆HAN") ~ median_surv + 7,
       Strain %in% c("∆PolB", "∆aXPD", "∆aXPF", "∆aRNase J") ~ median_surv + 6,
-      Strain %in% c("TS559", "∆5mC RNA Mtase") ~ median_surv + 15, 
+      Strain %in% c("TS559", "∆5mC RNA Mtase", "∆AP lyase") ~ median_surv + 15, 
       TRUE ~ median_surv + 7
     )
   )
@@ -123,7 +123,7 @@ lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
     #title = bquote(bold("Lovastatin survival (3 µM) per million cells")),
     #subtitle = "Significance relative to WT (TS559): *p < 0.05, **p < 0.01, ***p < 0.001",
     x = "", 
-    y = "Survival Count<br><span style='font-weight:700;'>(per 10<sup>6</sup> cells)</span>"
+    y = "Lovastatin-resistant colonies <br><span style='font-weight:700;'>(per 10<sup>6</sup> cells)</span>"
   ) +
   theme_minimal() +
   theme(

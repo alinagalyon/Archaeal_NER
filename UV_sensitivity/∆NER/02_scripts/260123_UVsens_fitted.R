@@ -481,7 +481,7 @@ table_data <- ld50_summary %>%
     Strain = as.character(Strain),
     Strain_pretty = dplyr::case_match(
       Strain,
-      "TS559" ~ "TS559 (WT)",
+      "TS559" ~ "TS559",
       "aXPB"  ~ "\u2206aXPB",
       "aXPD"  ~ "\u2206aXPD",
       "aXPF"  ~ "\u2206aXPF",
@@ -489,6 +489,7 @@ table_data <- ld50_summary %>%
       "Eta"   ~ "\u2206Eta",
       "aRNase_J" ~ "\u2206aRNase J",
       "PolB"  ~ "\u2206PolB",
+      "AP_lyase" ~ "\u2206AP lyase",
       .default = Strain
     ),
     LD50_mean = round(LD50_mean, 1),
@@ -506,10 +507,10 @@ pub_table <- table_data %>%
   gt() %>%
   tab_header(
     title = "Supplementary Table 1. UV Sensitivity and Model Selection Parameters",
-    subtitle = "LD50 values computed per biological replicate (mean \u00B1 SEM); curves/AIC from mean fits"
+    subtitle = "LD<sub>50<sub> values computed per biological replicate (mean \u00B1 SEM); curves/AIC from mean fits"
   ) %>%
   cols_label(
-    Strain     = "Tko Strain",
+    Strain     = "Strain",
     n_reps     = "n (bio reps)",
     LD50_mean  = html("LD<sub>50</sub> mean (J/m<sup>2</sup>)"),
     LD50_sem   = html("LD<sub>50</sub> SEM"),
@@ -520,7 +521,7 @@ pub_table <- table_data %>%
     ModelUsed  = "Selected Model"
   ) %>%
   tab_source_note(
-    source_note = "Model selection by AIC (bi-exp only if >2 AIC points better). Significance from t-test on replicate LD50 vs TS559."
+    source_note = "Model selection by AIC (bi-exp only if >2 AIC points better). Significance from t-test on replicate LD<sub>50<sub vs TS559."
   ) %>%
   tab_style(
     style = cell_text(weight = "bold"),
@@ -578,6 +579,27 @@ ld50_norm_data <- ld50_summary %>%
   )
 
 # 7. GENERATE BAR PLOT ---------------------------------------------------------
+# Reference values from TS559 for normalization 
+ts_ref <- ld50_summary %>% filter(Strain == "TS559")
+ld_ts  <- ts_ref$LD50_mean
+se_ts  <- ts_ref$LD50_sem
+
+# Summary values for bars
+ld50_norm_data <- ld50_summary %>%
+  mutate(
+    LD50_norm = LD50_mean / ld_ts,
+    SE_norm   = LD50_sem / ld_ts,
+    Strain    = factor(Strain, levels = strain_order)
+  )
+
+# Replicate-level normalized points
+ld50_norm_points <- fits_rep %>%
+  mutate(
+    LD50_norm_rep = LD50_rep / ld_ts,
+    Strain = factor(Strain, levels = strain_order)
+  ) %>%
+  filter(!is.na(LD50_norm_rep))
+
 ld50_norm_data <- ld50_norm_data %>%
   mutate(
     label_y_num = LD50_norm + SE_norm +
@@ -594,12 +616,21 @@ plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain
     width = 0.2, linewidth = 1, color = "black"
   ) +
   geom_text(
-    aes(y = LD50_norm + SE_norm + 0.05, label = stars),
+    aes(y = label_y_num + 0.05, label = stars),
     size = 7, fontface = "bold", vjust = 0
   ) +
   geom_text(
     aes(y = label_y_num, label = round(LD50_norm, digits = 3)),
     size = 8, fontface = "bold"
+  ) +
+  geom_point(
+    data = ld50_norm_points,
+    aes(x = Strain, y = LD50_norm_rep, fill = Strain),
+    inherit.aes = FALSE,
+    size = 2,
+    shape = 21,
+    stroke = 1,
+    color = "black"
   ) +
   geom_hline(yintercept = 1, linetype = "dashed", linewidth = 0.8, alpha = 0.6) +
   scale_fill_manual(values = pal) +
@@ -609,7 +640,7 @@ plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain
     limits = c(0, NA)
   ) +
   labs(
-    y = expression(bold("Relative LD"[50]*" (LD"[50]*" / TS559)")),
+    y = "<b>Relative x<sub>50</sub> Repair Time</b>", 
     x = NULL
   ) +
   theme_minimal(base_size = 18) +
@@ -617,6 +648,7 @@ plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain
     plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
     plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
     axis.title    = element_text(face = 'bold', size = 28),
+    axis.title.y = element_markdown(),
     axis.text     = element_text(size = 23, face = 'bold', color = "black"),
     axis.text.x   = element_text(angle = 45, hjust = 1),
     legend.position = "none",
