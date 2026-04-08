@@ -142,7 +142,7 @@ results <- results %>%
     ),
     x50_display = if_else(x50_strain > 1000, "> 1000", as.character(round(x50_strain, 0))),
     label_html = paste0(
-      "<b>", Strain, "</b>: ", "x50 = ", x50_display, " min",
+      "<b>", Strain, "</b>: ", "x<sub>50<sub> = ", x50_display, " min",
       if_else(Strain == "TS559", "", paste0("<br>", stars))
     )
   )
