@@ -15,7 +15,7 @@ strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF",
                   "∆HAN", "∆Eta", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
 
 # Manually set strain order and colors
-strain_order <- c("TS559", "∆Eta", "∆aXPB", "∆aXPD", "∆aXPF", 
+strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", "∆Eta", 
                   "∆HAN", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
 
 
