@@ -640,7 +640,7 @@ plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain
     limits = c(0, NA)
   ) +
   labs(
-    y = "<b>Relative x<sub>50</sub> Repair Time</b>", 
+    y = "<b>Relative LD<sub>50</sub> Repair Time</b>", 
     x = NULL
   ) +
   theme_minimal(base_size = 18) +
