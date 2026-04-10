@@ -108,6 +108,7 @@ fit_logic <- function(d, is_replicate = TRUE) {
 }
 
 # ------------------------- 4. STATS & LABELS ----------------------------------
+# ------------------------- 4. STATS & LABELS ----------------------------------
 
 rep_results <- df %>%
   group_by(Strain, Rep) %>%
@@ -123,7 +124,11 @@ strain_fits <- df_ss %>%
 
 results <- rep_results %>%
   group_by(Strain) %>%
-  summarise(SE = sd(x50, na.rm=TRUE) / sqrt(sum(!is.na(x50))), .groups = "drop") %>%
+  summarise(
+    n_reps = sum(!is.na(x50)),
+    SE = sd(x50, na.rm = TRUE) / sqrt(n_reps),
+    .groups = "drop"
+  ) %>%
   left_join(strain_fits, by = "Strain")
 
 x50_ts <- results$x50_strain[results$Strain == "TS559"]
@@ -131,8 +136,11 @@ SE_ts  <- results$SE[results$Strain == "TS559"]
 
 results <- results %>%
   mutate(
-    z = (x50_strain - x50_ts) / sqrt(SE^2 + SE_ts^2),
-    pval = 2 * pnorm(-abs(z)),
+    t_stat = (x50_strain - x50_ts) / sqrt(SE^2 + SE_ts^2),
+    pval = case_when(
+      Strain == "TS559" ~ NA_real_,
+      TRUE ~ pt(t_stat, df = Inf, lower.tail = FALSE)
+    ),
     stars = case_when(
       Strain == "TS559" ~ "",
       pval < 0.001 ~ "***",
@@ -142,11 +150,10 @@ results <- results %>%
     ),
     x50_display = if_else(x50_strain > 1000, "> 1000", as.character(round(x50_strain, 0))),
     label_html = paste0(
-      "<b>", Strain, "</b>: ", "x<sub>50<sub> = ", x50_display, " min",
+      "<b>", Strain, "</b>: ", "x<sub>50</sub> = ", x50_display, " min",
       if_else(Strain == "TS559", "", paste0("<br>", stars))
     )
   )
-
 # ------------------------- 5. FACET MAPPING -----------------------------------
 
 facet_order <- c( "TS559", mutants)

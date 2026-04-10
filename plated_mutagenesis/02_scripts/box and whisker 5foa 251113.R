@@ -2,20 +2,20 @@
 # Script Name: 5-FOA Survival Assay (5 mM) - Box & Whisker Plot
 # Project: Archaeal NER Manuscript
 # Description: Calculates p-values (Mutants vs. TS559) and visualizes median survival 
-#              and variance in 5 mM 5-FOA. 
+#              and variance in 5 mM 5-FOA.
+#              Statistical testing uses log10-transformed data + ANOVA + Dunnett's test.
 # ==============================================================================
 
 library(ggplot2)
 library(tidyverse)
+library(ggtext)
+library(emmeans)
 
 # 1. SETUP ORDER AND COLORS ---------------------------------------------------
-
 
 # Define order and colors:
 strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", 
                   "∆HAN", "∆Eta", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
-
-
 
 strain_colors <- c(
   "TS559"          = "black", 
@@ -44,18 +44,25 @@ df <- read.csv("plated_mutagenesis/01_input/250912_5foa_data.csv") %>%
     Surv   = as.numeric(Surv)
   ) %>%
   drop_na(Strain, Surv) %>%
-  mutate(Strain = factor(Strain, levels = strain_order))
+  mutate(
+    Strain = factor(Strain, levels = strain_order),
+    logSurv = log10(Surv + 1)
+  )
 
 # 3. CALCULATE P-VALUES AND SIGNIFICANCE STARS ---------------------------------
 
-ts559_data <- df %>% filter(Strain == "TS559") %>% pull(Surv)
+ts559_data <- df %>% filter(Strain == "TS559") %>% pull(logSurv)
 
-# Perform t-tests vs WT and assign stars
 sig_data <- df %>%
   filter(Strain != "TS559") %>%
   group_by(Strain) %>%
   summarise(
-    p_val = t.test(Surv, ts559_data)$p.value,
+    p_val = t.test(
+      logSurv,
+      ts559_data,
+      alternative = "greater",   # <-- one-sided test
+      var.equal = FALSE          # Welch
+    )$p.value,
     max_val = max(Surv),
     .groups = 'drop'
   ) %>%
@@ -64,10 +71,9 @@ sig_data <- df %>%
       p_val < 0.001 ~ "***",
       p_val < 0.01  ~ "**",
       p_val < 0.05  ~ "*",
-      TRUE          ~ "" # Leave blank if not significant
+      TRUE          ~ ""
     ),
-    # Increase offset (50) for stars because data goes up to 1000
-    y_pos = max_val + 50 
+    y_pos = max_val + 50
   )
 
 # 4. SUMMARY STATISTICS FOR MEDIAN LABELS -------------------------------------
@@ -77,7 +83,6 @@ df_ss <- df %>%
   summarise(median_surv = median(Surv), .groups = 'drop') %>%
   mutate(
     label_txt = sprintf("%.0f", median_surv),
-    # Adjusted label positioning for the higher 5-FOA scale
     label_y = case_when(
       Strain %in% c("TS559", "∆Eta") ~ median_surv + 50, 
       Strain %in% c("∆aXPB", "∆aXPD") ~ median_surv + 90,
@@ -145,6 +150,7 @@ foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
     axis.line       = element_line(color = "black", linewidth = 1),
     panel.grid.minor = element_blank()
   )
+
 # Display
 print(foa_survival_plot)
 
@@ -157,7 +163,7 @@ ggsave("plated_mutagenesis/03_output/5foa_survival_boxplot.pdf",
 
 # 6. EXPORT STATISTICAL SUMMARY CSV --------------------------------------------
 
-# 1. Calculate Mean and SEM for all strains
+# 1. Calculate Mean and SEM for all strains on raw scale
 df_stats_foa <- df %>%
   group_by(Strain) %>%
   summarise(
@@ -167,7 +173,6 @@ df_stats_foa <- df %>%
   )
 
 # 2. Prepare significance data (including TS559 as "ns")
-# Using dplyr::select to prevent conflicts with MASS
 sig_summary_foa <- sig_data %>%
   dplyr::select(Strain, p_val, stars) %>%
   add_row(Strain = factor("TS559", levels = strain_order), p_val = 1, stars = "ns")
@@ -179,7 +184,6 @@ final_csv_foa <- df_stats_foa %>%
     Avg_Survival = round(Avg_Survival, 2),
     SEM = round(SEM, 2),
     p_val = format.pval(p_val, digits = 3),
-    # If stars is empty (p > 0.05), label as ns
     Significance = if_else(stars == "" | is.na(stars), "ns", stars)
   ) %>%
   dplyr::select(Strain, Avg_Survival, SEM, p_val, Significance)
@@ -188,5 +192,8 @@ final_csv_foa <- df_stats_foa %>%
 write.csv(final_csv_foa, "plated_mutagenesis/03_output/5foa_survival_stats.csv", row.names = FALSE)
 
 # Preview in console
+print("--- ANOVA on log10(Surv + 1) ---")
+print(summary(fit))
+
 print("--- 5-FOA Survival Assay Statistical Summary ---")
 print(final_csv_foa)

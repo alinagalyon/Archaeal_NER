@@ -230,10 +230,13 @@ ld50_summary <- fits_rep %>%
     LD50_sem  = LD50_sd / sqrt(n_reps),
     p_value   = {
       x <- na.omit(LD50_rep)
-      if (as.character(first(Strain)) == "TS559" || length(x) < 2 || length(ts_ld50) < 2) {
+      if (as.character(dplyr::first(Strain)) == "TS559" || length(x) < 2 || length(ts_ld50) < 2) {
         NA_real_
       } else {
-        tryCatch(t.test(x, ts_ld50)$p.value, error = function(e) NA_real_)
+        tryCatch(
+          t.test(x, ts_ld50, alternative = "less", var.equal = FALSE)$p.value,
+          error = function(e) NA_real_
+        )
       }
     },
     stars = p_to_stars(p_value),
