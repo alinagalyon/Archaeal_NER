@@ -261,7 +261,12 @@ summary_heatmap <- table_df %>%
 # Display
 summary_heatmap
 
-gtsave(summary_heatmap, "Figure_2_table/Figure2_summary_table.png")
+gtsave(
+  summary_heatmap,
+  "Figure_2_table/Figure2_summary_table.png",
+  vwidth = 1800,  
+  vheight = 900   
+)
 
 
 ######## Printing actual ranges and bins for all strains and all assays #######
