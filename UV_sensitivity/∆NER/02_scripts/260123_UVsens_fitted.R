@@ -320,7 +320,7 @@ pal <- c(
   "Eta" = "plum",
   "aRNase_J" = "red2",
   "PolB" = "lightsalmon",
-  "AP_lyase" = "mediumpurple4"
+  "AP_lyase" = "mediumpurple3"
 )
 
 shape_map <- c(

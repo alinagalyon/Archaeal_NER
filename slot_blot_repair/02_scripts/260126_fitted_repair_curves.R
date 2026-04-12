@@ -43,7 +43,7 @@ strain_colors <- c(
   "∆Eta"       = "plum",
   "∆aRNase J"  = "red2", 
   "∆PolB"      = "lightsalmon",
-  "AP lyase"  =  "mediumpurple4"
+  "AP lyase"  =  "mediumpurple3"
 )
 
 raw <- read.csv(infile)

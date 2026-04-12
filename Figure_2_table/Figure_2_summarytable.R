@@ -152,8 +152,8 @@ footer_notes_html <- paste0(
   "Values are Mean \u00B1 SEM. <br>",
   "5-FOA and lovastatin columns represent the number of surviving colonies per ",
   "10<sup>7</sup> CFUs (5-FOA) or 10<sup>6</sup> CFUs (lovastatin). <br>",
-  "<b>Significance:</b> Comparisons vs TS559 using Dunnett's test: ",
-  "* <i>p</i> < 0.05, ** < 0.01, *** < 0.001, **** < 0.0001",
+  "<b>Significance:</b> Comparisons vs TS559: ",
+  "* <i>p</i> < 0.05, ** < 0.01, *** < 0.001",
   "</div>"
 )
 
