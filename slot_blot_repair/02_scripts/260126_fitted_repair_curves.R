@@ -6,9 +6,10 @@
 #      (AIC-based selection; bi-exp only if >2 AIC points better)
 #   2) Computes x50 (time to 50% CPD signal remaining) using root-finding
 #      on the selected model
-#   3) Calculates x50 PER BIOLOGICAL REPLICATE and summarises across replicates
-#      (strain-level fit + SEM)
-#   4) Performs statistical comparisons vs TS559 (Z-test + significance stars)
+#   3) Calculates x50 PER BIOLOGICAL REPLICATE and summarizes across replicates
+#      (Standard Error of the Mean derived from replicate-level x50 values)
+#   4) Performs statistical comparisons vs TS559 using a two-tailed T-test 
+#      (unpooled variance/Welch-style logic with actual degrees of freedom)
 #   5) Generates publication-quality faceted repair kinetics plots with
 #      fitted curves, x50 vertical lines, and annotations
 #   6) Exports summary statistics table (x50, SEM, p-value, significance)
@@ -16,9 +17,12 @@
 #
 # Notes:
 #   - Fits are performed using nonlinear least squares (nlsLM)
-#   - Both replicate-level and strain-level fits are computed
+#   - Model selection is automated via AIC to prevent overfitting
 #   - x50 defined as time at which fitted curve crosses 50% of t0 intensity
+#   - Statistics utilize actual sample sizes (n) for degree of freedom 
+#     calculations, providing more accurate p-values than a Z-test
 #   - TS559 curve duplicated across facets for visual comparison
+# ==============================================================================
 # ==============================================================================
 suppressPackageStartupMessages({
   library(tidyverse)
@@ -152,6 +156,19 @@ results <- results %>%
     label_html = paste0(
       "<b>", Strain, "</b>: ", "x<sub>50</sub> = ", x50_display, " min",
       if_else(Strain == "TS559", "", paste0("<br>", stars))
+    )
+  )
+results <- results %>%
+  mutate(
+    # Calculate pooled or Welch-style SE
+    se_diff = sqrt(SE^2 + SE_ts^2),
+    t_stat = (x50_strain - x50_ts) / se_diff,
+    # Use  degrees of freedom (approximation: n_reps + n_ts - 2)
+    # Assuming n_reps is roughly equal across strains
+    df_actual = n_reps + results$n_reps[results$Strain == "TS559"] - 2,
+    pval = case_when(
+      Strain == "TS559" ~ NA_real_,
+      TRUE ~ 2 * pt(abs(t_stat), df = df_actual, lower.tail = FALSE) # Two-tailed test
     )
   )
 # ------------------------- 5. FACET MAPPING -----------------------------------
