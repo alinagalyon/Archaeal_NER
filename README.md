@@ -9,6 +9,16 @@ Excision assays
 Mutagenesis assays (FOA and lovastatin selection)
 Growth curves
 
+| Manuscript Figure | Description                                                    | Script                            | Output                                |
+| ----------------- | -------------------------------------------------------------- | --------------------------------- | ------------------------------------- |
+| **Figure 2a**      | UV sensitivity across strains (survival curves; LD₅₀ analysis) | `scripts/01_uv_sensitivity.R`     | `figures/Figure1_uv_survival.png`     |
+| **Figure 2**      | CPD repair kinetics and x₅₀ quantification                     | `scripts/02_cpd_repair.R`         | `figures/Figure2_repair_kinetics.png` |
+| **Figure 3**      | Excision assay (21–26 nt products)                             | `scripts/03_excision_assay.R`     | `figures/Figure3_excision.png`        |
+| **Figure 4**      | Mutagenesis assays (FOA and lovastatin resistance)             | `scripts/04_mutagenesis_assays.R` | `figures/Figure4_mutagenesis.png`     |
+| **Figure 5**      | Growth curves across strains                                   | `scripts/05_growth_curves.R`      | `figures/Figure5_growth.png`          |
+| **Table 2**       | Summary of LD₅₀, x₅₀, and mutation frequency metrics           | `scripts/06_summary_table.R`      | `tables/Table2_summary.png`           |
+
+
 
 R version: R ≥ 4.2 (tested with R 4.5.1)
 
