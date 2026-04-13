@@ -104,6 +104,7 @@ Significance thresholds:
 *** p < 0.001
 
 Repository structure:
+```text
 .
 ├── data/        # Processed experimental datasets
 ├── scripts/     # Analysis scripts (figure-specific)
