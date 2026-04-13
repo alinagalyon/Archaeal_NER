@@ -3,10 +3,10 @@ This repository contains analysis pipelines supporting the study of nucleotide e
 
 We quantify DNA damage, repair dynamics, and mutagenesis across wild-type and deletion strains using:
 
-UV survival assays (LD₅₀)
-CPD repair kinetics (x₅₀)
-Excision assays
-Mutagenesis assays (FOA and lovastatin selection)
+UV survival assays (LD₅₀),
+CPD repair kinetics (x₅₀),
+Excision assays,
+Mutagenesis assays (FOA and lovastatin selection),
 Growth curves
 
 
