@@ -106,12 +106,40 @@ Significance thresholds:
 Repository structure:
 ```text
 .
-├── data/        # Processed experimental datasets
-├── scripts/     # Analysis scripts (figure-specific)
-├── figures/     # Output figures
-├── tables/      # Summary tables
-└── utils/       # Helper functions
+├── Figure_2_table/          Summary table generation (Table 2)
+│   ├── Figure_2_summarytable.R
+│   └── Figure2_summary_table.png
+│
+├── UV_sensitivity/          UV survival analysis (LD50)
+│   ├── uv_sens_controls/
+│   └── ΔNER/
+│
+├── excision_assays/         Excision assay analysis
+│   ├── 01_input/
+│   ├── 02_scripts/
+│   ├── 03_output/
+│   └── excision_norm_TS559.R
+│
+├── growth_curves/           Growth curve analysis
+│   ├── 01_input/
+│   ├── 02_scripts/
+│   └── 03_output/
+│
+├── mutagenesis_assays/      FOA & lovastatin assays
+│   ├── 01_input/
+│   ├── 02_scripts/
+│   └── 03_output/
+│
+├── slot_blot_repair/        CPD repair kinetics (x50)
+│   ├── 01_input/
+│   ├── 02_scripts/
+│   └── 03_output/
+│
+├── Archaeal_NER_manuscript.Rproj
+└── README.md
 ```
+All analysis directories follow a standardized structure:
+01_input/ (processed data), 02_scripts/ (analysis code), and 03_output/ (figures and tables).
 
 Reproducibility
 All analyses are performed at the biological replicate level
