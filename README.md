@@ -111,6 +111,7 @@ Repository structure:
 ├── figures/     # Output figures
 ├── tables/      # Summary tables
 └── utils/       # Helper functions
+```
 
 Reproducibility
 All analyses are performed at the biological replicate level
