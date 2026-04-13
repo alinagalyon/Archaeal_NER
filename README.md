@@ -52,17 +52,17 @@ All analysis directories follow a standardized structure:
 
 R version: R ≥ 4.2 (tested with R 4.5.1)
 
-Required Packages
-tidyverse
-ggplot2
-minpack.lm
-broom
-MASS
-ggtext
-gt
-patchwork
-corrplot
-pheatmap
+Required Packages:
+tidyverse,
+ggplot2,
+minpack.lm,
+broom,
+MASS,
+ggtext,
+gt,
+patchwork,
+corrplot,
+pheatmap,
 RColorBrewer
 
 Key analysis workflows:
@@ -143,7 +143,7 @@ Significance thresholds:
 
 
 
-Reproducibility
+Reproducibility:
 All analyses are performed at the biological replicate level
 Model selection is automated and reproducible (AIC-based)
 Scripts are modular and correspond to individual figures
@@ -153,7 +153,7 @@ git clone <https://github.com/alinagalyon/Archaeal_NER_manuscript>
 
 Open in RStudio and run scripts in /02_scripts
 
-Notes
+Notes:
 This repository accompanies a manuscript describing archaeal NER as a simplified, evolutionarily conserved DNA repair system, integrating genetic, biochemical, and quantitative analyses.
 
 
