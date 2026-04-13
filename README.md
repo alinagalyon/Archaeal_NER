@@ -30,18 +30,18 @@ Key analysis workflows:
 Fits survival curves using single- and bi-exponential decay models
 Model selection based on AIC (ΔAIC > 2 threshold)
 Computes LD₅₀ per biological replicate
-Summarizes mean ± SEM and performs statistical comparisons vs WT (TS559)
+Summarizes mean ± SEM and performs statistical comparisons vs TS559
 
 Outputs:
 
-Faceted survival plots (WT vs mutants)
+Faceted survival plots (TS559 vs mutants)
 LD₅₀ summary tables
 
 2. CPD Repair Kinetics
 Quantifies CPD signal over time following UV exposure
 Fits exponential decay models to repair curves
 Computes x₅₀ (time to 50% CPD removal) per replicate
-Statistical comparison vs WT using one-sided tests based on a priori hypothesis of delayed repair in mutants
+Statistical comparison vs TS559 using two-sided Welch tests
 
 Outputs:
 
@@ -61,9 +61,9 @@ Replicate-level summaries
 
 4. Mutagenesis assays:
 5. FOA Resistance (Loss-of-function; pyrF)
-Measures mutation frequency via FOA selection
+Measures spontaneous mutation via FOA selection
 Lovastatin Resistance (Gain-of-function; TK0914)
-Detects promoter mutations increasing gene expression
+Detects spontaneous promoter mutations increasing gene expression
 
 Outputs:
 
@@ -101,6 +101,26 @@ Significance thresholds:
 **  p < 0.01  
 *** p < 0.001
 
+Repository structure:
+.
+├── data/        # Processed experimental datasets
+├── scripts/     # Analysis scripts (figure-specific)
+├── figures/     # Output figures
+├── tables/      # Summary tables
+└── utils/       # Helper functions
+
+Reproducibility
+All analyses are performed at the biological replicate level
+Model selection is automated and reproducible (AIC-based)
+Scripts are modular and correspond to individual figures
+
+To run:
+git clone <https://github.com/alinagalyon/Archaeal_NER_manuscript>
+
+Open in RStudio and run scripts in /02_scripts
+
+Notes
+This repository accompanies a manuscript describing archaeal NER as a simplified, evolutionarily conserved DNA repair system, integrating genetic, biochemical, and quantitative analyses.
 
 
 Author
