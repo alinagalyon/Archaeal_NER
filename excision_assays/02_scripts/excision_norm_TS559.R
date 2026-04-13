@@ -1,0 +1,300 @@
+# ==============================================================================
+# Script Name: Excision assay analysis - ΔNER strains
+# Project: UV Sensitivity Publication
+# Date: 2026-02-12
+#
+# Description:
+#   This script processes excision assay signal measurements collected at
+#   0, 30, 60, 90, 120, and 240 min of recovery at 85°C following UV treatment.
+#   It:
+#     1) normalizes excision signal to the mean TS559 240-min signal,
+#     2) summarizes excision signal across biological replicates,
+#     3) generates a time-course plot of normalized excision signal,
+#     4) generates a 240-min bar plot with biological replicate points, and
+#     5) performs one-sided Welch's t-tests comparing each mutant to TS559
+#        at 240 min, with Holm-adjusted p-values.
+# ==============================================================================
+
+# 0. LOAD PACKAGES -------------------------------------------------------------
+
+library(tidyverse)
+
+# 1. INPUT / OUTPUT ------------------------------------------------------------
+
+infile_timecourse  <- "excision_assays/01_input/260211_excision_signal.csv"
+outfile_timecourse <- "excision_assays/03_output/Excision_repair_signal.png"
+outfile_barplot    <- "excision_assays/03_output/Excision_repair_barplot.png"
+
+# 2. IMPORT AND CLEAN DATA -----------------------------------------------------
+
+df <- read_csv(infile_timecourse, show_col_types = FALSE) %>%
+  drop_na() %>%
+  mutate(
+    Strain = str_trim(Strain),
+    Recovery_time = as.numeric(Recovery_time)
+  )
+
+# Optional sanity checks
+print(sort(unique(df$Strain)))
+print(sort(unique(df$Recovery_time)))
+
+# 3. DEFINE STRAIN ORDER AND COLORS --------------------------------------------
+
+strain_order <- c(
+  "TS559", "∆aXPB", "∆aXPD", "∆aXPF",
+  "∆Eta", "∆HAN", "∆aRNase J", "∆AP lyase"
+)
+
+strain_colors <- c(
+  "TS559"      = "black",
+  "∆aXPB"      = "darkturquoise",
+  "∆aXPD"      = "palegreen4",
+  "∆aXPF"      = "gold1",
+  "∆Eta"       = "plum",
+  "∆HAN"       = "steelblue3",
+  "∆aRNase J"  = "red2",
+  "∆AP lyase"  = "mediumpurple3"
+)
+
+strain_order  <- strain_order[strain_order %in% unique(df$Strain)]
+strain_colors <- strain_colors[names(strain_colors) %in% strain_order]
+
+df <- df %>%
+  mutate(Strain = factor(Strain, levels = strain_order))
+
+# 4. NORMALIZE TO TS559 240-MIN MEAN -------------------------------------------
+
+ts559_240_mean <- df %>%
+  filter(Strain == "TS559", Recovery_time == 240) %>%
+  summarise(mean_240 = mean(Norm_signal, na.rm = TRUE), .groups = "drop") %>%
+  pull(mean_240)
+
+message("TS559 240-min mean = ", round(ts559_240_mean, 4))
+
+df <- df %>%
+  mutate(Norm_signal = Norm_signal / ts559_240_mean)
+
+# 5. SUMMARY FUNCTION ----------------------------------------------------------
+
+summarize_signal <- function(data, value_col = Norm_signal) {
+  data %>%
+    summarise(
+      mean_signal = mean({{ value_col }}, na.rm = TRUE),
+      sd_signal   = sd({{ value_col }}, na.rm = TRUE),
+      n           = n(),
+      se_signal   = sd_signal / sqrt(n),
+      LL          = pmax(0, mean_signal - se_signal),
+      UL          = mean_signal + se_signal,
+      .groups     = "drop"
+    )
+}
+
+# 6. SUMMARIZE TIME-COURSE DATA ------------------------------------------------
+
+df_ss <- df %>%
+  group_by(Recovery_time, Strain) %>%
+  summarize_signal(Norm_signal)
+
+# 7. TIME-COURSE PLOT ----------------------------------------------------------
+
+time_breaks <- c(0, 30, 60, 90, 120, 240)
+
+excision_plot <- ggplot(
+  df_ss,
+  aes(x = Recovery_time, y = mean_signal, color = Strain, group = Strain)
+) +
+  geom_line(linewidth = 2.2) +
+  geom_errorbar(
+    aes(ymin = LL, ymax = UL),
+    width = 5,
+    linewidth = 0.7,
+    alpha = 0.9
+  ) +
+  geom_point(size = 2.8) +
+  scale_color_manual(values = strain_colors, breaks = strain_order) +
+  scale_x_continuous(breaks = time_breaks) +
+  scale_y_continuous(
+    limits = c(0, 1.2),
+    breaks = seq(0, 1.2, 0.2),
+    expand = expansion(mult = c(0, 0.02))
+  ) +
+  labs(
+    x = "Recovery time (min)",
+    y = "Relative excision signal\n(normalized to TS559 at 240 min)"
+  ) +
+  theme_minimal(base_size = 20) +
+  theme(
+    axis.title      = element_text(face = "bold", size = 24),
+    axis.text       = element_text(face = "bold", color = "black", size = 20),
+    legend.position = "none",
+    panel.grid.minor = element_blank(),
+    panel.border    = element_blank(),
+    axis.line       = element_line(color = "black", linewidth = 0.9)
+  )
+
+print(excision_plot)
+
+ggsave(
+  filename = outfile_timecourse,
+  plot = excision_plot,
+  width = 8,
+  height = 5,
+  units = "in",
+  dpi = 600
+)
+
+# 8. SUBSET 240-MIN DATA -------------------------------------------------------
+
+df_240 <- df %>%
+  filter(Recovery_time == 240)
+
+df_240_ss <- df_240 %>%
+  group_by(Strain) %>%
+  summarize_signal(Norm_signal) %>%
+  mutate(Strain = factor(Strain, levels = strain_order))
+
+# 9. STATISTICS: ONE-SIDED WELCH TESTS VS TS559 --------------------------------
+
+n_by_strain <- df_240 %>%
+  count(Strain, name = "n")
+
+ts559_n <- n_by_strain %>%
+  filter(Strain == "TS559") %>%
+  pull(n)
+
+if (length(ts559_n) == 0 || ts559_n < 2) {
+  warning("TS559 has fewer than 2 replicates at 240 min; t-tests may not be valid.")
+}
+
+eligible_strains <- n_by_strain %>%
+  filter(Strain != "TS559", n >= 2) %>%
+  pull(Strain) %>%
+  as.character()
+
+x_ts559 <- df_240 %>%
+  filter(Strain == "TS559") %>%
+  pull(Norm_signal)
+
+pvals <- map_dfr(eligible_strains, function(s) {
+  x_mut <- df_240 %>%
+    filter(Strain == s) %>%
+    pull(Norm_signal)
+  
+  tt <- t.test(
+    x = x_mut,
+    y = x_ts559,
+    alternative = "less",
+    var.equal = FALSE
+  )
+  
+  tibble(
+    group1 = "TS559",
+    group2 = s,
+    p      = tt$p.value
+  )
+}) %>%
+  mutate(
+    p.adj = p.adjust(p, method = "holm"),
+    p.adj.signif = case_when(
+      p.adj <= 0.0001 ~ "****",
+      p.adj <= 0.001  ~ "***",
+      p.adj <= 0.01   ~ "**",
+      p.adj <= 0.05   ~ "*",
+      TRUE            ~ "ns"
+    )
+  ) %>%
+  left_join(
+    df_240_ss %>% select(Strain, UL),
+    by = c("group2" = "Strain")
+  )
+
+y_pad <- 0.05 * max(df_240_ss$UL, na.rm = TRUE)
+
+pvals <- pvals %>%
+  mutate(y.position = UL + y_pad + 0.03)
+
+print(pvals %>% arrange(p.adj))
+
+# 10. 240-MIN BAR PLOT ---------------------------------------------------------
+
+point_fill_colors <- c(
+  "TS559_point" = "grey60",
+  strain_colors[names(strain_colors) != "TS559"]
+)
+
+df_240_points <- df_240 %>%
+  mutate(
+    point_fill = if_else(Strain == "TS559", "TS559_point", as.character(Strain))
+  )
+
+bar_plot_240 <- ggplot(df_240_ss, aes(x = Strain, y = mean_signal, fill = Strain)) +
+  geom_col(
+    width = 0.7,
+    color = "black",
+    linewidth = 0.5,
+    alpha = 0.85
+  ) +
+  geom_errorbar(
+    aes(ymin = LL, ymax = UL),
+    width = 0.2,
+    linewidth = 0.7
+  ) +
+  geom_point(
+    data = df_240_points,
+    aes(x = Strain, y = Norm_signal, fill = point_fill),
+    inherit.aes = FALSE,
+    shape = 21,
+    size = 2.5,
+    alpha = 0.8,
+    stroke = 0.7,
+    color = "black",
+    position = position_jitter(width = 0.12, height = 0)
+  ) +
+  geom_text(
+    data = pvals,
+    aes(x = group2, y = y.position, label = p.adj.signif),
+    inherit.aes = FALSE,
+    size = 6,
+    fontface = "bold",
+    vjust = 0
+  ) +
+  geom_text(
+    aes(y = UL + 0.04, label = round(mean_signal, 2)),
+    size = 5.5,
+    fontface = "bold",
+    vjust = 0
+  ) +
+  scale_fill_manual(
+    values = c(strain_colors, point_fill_colors),
+    guide = "none"
+  ) +
+  scale_y_continuous(
+    limits = c(0, max(pvals$y.position, na.rm = TRUE) + 0.08),
+    breaks = seq(0, 1.2, 0.2),
+    expand = expansion(mult = c(0, 0.02))
+  ) +
+  labs(
+    x = NULL,
+    y = "Relative excision signal at 240 min\n(normalized to TS559 at 240 min)"
+  ) +
+  theme_minimal(base_size = 20) +
+  theme(
+    axis.title.y   = element_text(face = "bold", size = 24),
+    axis.text.x    = element_text(face = "bold", color = "black", size = 18),
+    axis.text.y    = element_text(face = "bold", color = "black", size = 20),
+    panel.grid.minor = element_blank(),
+    panel.border   = element_blank(),
+    axis.line      = element_line(color = "black", linewidth = 0.9)
+  )
+
+print(bar_plot_240)
+
+ggsave(
+  filename = outfile_barplot,
+  plot = bar_plot_240,
+  width = 8.5,
+  height = 5,
+  units = "in",
+  dpi = 600
+)
+

@@ -1,7 +1,7 @@
 # ==============================================================================
 # Script Name: Lovastatin Survival Assay - Box & Whisker Plot
 # Project: Archaeal NER Manuscript
-# Description: Calculates p-values (Mutants vs. WT) and visualizes (median)  
+# Description: Calculates p-values (Mutants vs. TS559) and visualizes (median)  
 #              survival trends and variance using a boxplot.
 #              Statistical testing uses log10-transformed data + one-sided
 #              Welch's t-tests (mutant > TS559).
@@ -75,7 +75,6 @@ sig_data <- df %>%
       p_val < 0.05  ~ "*",
       TRUE          ~ ""
     ),
-    # Position stars slightly above the highest point in each group
     y_pos = max_val + 10
   )
 

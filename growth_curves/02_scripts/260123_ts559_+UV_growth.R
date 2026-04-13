@@ -10,7 +10,7 @@ library(tidyverse)
 
 # 1. DATA LOADING AND CLEANING -------------------------------------------------
 df <- read.csv("growth_curves/01_input/TS559_UV_growth_85C.csv") %>%
-  na.omit() # Fixed: removed 'data' argument which causes errors in pipes
+  na.omit() 
 
 # 2. DATA AGGREGATION & STATISTICS ---------------------------------------------
 df_ss <- df %>% 
@@ -24,7 +24,6 @@ df_ss <- df %>%
     LL      = mean_OD - se_OD,
     .groups = 'drop'
   ) %>%
-  # Factoring 'Sample' to ensure legend order (control first, then UV)
   mutate(Sample = factor(Sample, levels = c("no_UV", "UV")))
 
 # 3. VISUALIZATION -------------------------------------------------------------
@@ -35,18 +34,13 @@ legend_labels <- c("no_UV" = "Control (-UV)", "UV" = "Irradiated (+UV)")
 uv_growth_plot <- 
   ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Sample, fill = Sample, group = Sample)) +
 
-  
-  # Standard error ribbons (raw stats)
   geom_ribbon(aes(ymin = LL, ymax = UL), alpha = 0.3, color = NA, show.legend = FALSE) +
-  
-  # Smoothed growth curves with 95% CI
+
   geom_smooth(method = "loess", se = TRUE, level = 0.95, linewidth = 1.5, na.rm = TRUE) +
-  
-  # Aesthetics
+
   scale_color_manual(values = c("black", "darkgrey"), labels = legend_labels) +
   scale_fill_manual(values = c("black", "darkgrey"), labels = legend_labels) +
-  
-  # Axis scaling 
+ 
   scale_x_continuous(breaks = seq(0, 16, 1)) +
   scale_y_continuous(
     breaks = c(0.01, 0.1, 1.0, 1.5), 
@@ -54,8 +48,7 @@ uv_growth_plot <-
     expand = c(0,0),
     minor_breaks = seq(0.05, 1.7, 0.1)
   ) +
-  
-  # Titles, labels, theme
+
   labs(
     title = bquote(bold("TS559 +/- 70 J/m"^"2"*" UV Growth Curves")),
     y = expression(bold("OD"["600"])),
@@ -73,7 +66,6 @@ uv_growth_plot <-
     panel.grid.minor = element_line(color = "grey95") 
   )
 
-# Display
 print(uv_growth_plot)
 
 ggsave("growth_curves/03_output/TS559_plusUV_growth.pdf", 

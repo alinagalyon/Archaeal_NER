@@ -86,7 +86,6 @@ raw_repair_plot <- ggplot() +
     aes(x = Sample, y = Intensity, color = Strain, shape = Strain),
     size = 2.5, alpha = 0.3
   ) +
-  # Add mean points and lines
   geom_line(
     data = df_facets,
     aes(x = Sample, y = mean_int, color = Strain, group = Strain),

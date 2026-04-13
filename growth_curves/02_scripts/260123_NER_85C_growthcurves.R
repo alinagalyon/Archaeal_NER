@@ -49,13 +49,10 @@ pal_growth <- c(
 )
 
 growth_plot <- ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Strain, fill = Strain, group = Strain)) +
-  # 1. SE ribbons (alpha set low for readability)
   geom_ribbon(aes(ymin = LL, ymax = UL), alpha = 0.4, color = NA, show.legend = FALSE) +
   
-  # 2. Smoothed lines (se = FALSE because we are using our own SE ribbons)
   geom_smooth(method = "loess", se = FALSE, linewidth = 1.5, na.rm = TRUE) +
-  
-  # 3. Scales
+
   scale_color_manual(values = pal_growth, breaks = strain_order, labels = legend_labels) +
   scale_fill_manual(values = pal_growth, breaks = strain_order, labels = legend_labels) +
   
@@ -65,8 +62,7 @@ growth_plot <- ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Strain, fill = S
     limits = c(0, 1.7), 
     expand = c(0,0)
   ) +
-  
-  # 4. Styling
+
   labs(
     title = "Deletion of putative \u2206NER genes results in impaired growth",
     subtitle = "Growth at 85°C",
@@ -85,7 +81,7 @@ growth_plot <- ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Strain, fill = S
     panel.grid.minor = element_line(color = "grey95")
   )
 
-# Display and Save
+
 print(growth_plot)
 
 ggsave(

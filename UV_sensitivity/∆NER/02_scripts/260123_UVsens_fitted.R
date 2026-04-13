@@ -1,17 +1,13 @@
 # ==============================================================================
-# Script Name: UV Sensitivity Curve Fitting & LD50 Analysis (PER BIOLOGICAL REPLICATE)
-# Project: UV Sensitivity Publication (NER Strains)
+# Script Name: UV Sensitivity Curve Fitting & LD50 Analysis
 # Description:
 #   1) Fits single- vs bi-exponential decay models to UV survival curves
 #      (AIC-based selection; bi-exp only if >2 AIC points better)
-#   2) Computes LD50 PER BIOLOGICAL REPLICATE (root-finding on the best model)
+#   2) Computes LD50 per biological replicate (root-finding on the best model)
 #   3) Summarises LD50 across replicates (mean ± SEM) + stats vs TS559 + stars
-#   4) Produces publication-quality faceted plot (TS559 vs each mutant)
+#   4) Produces faceted plot (TS559 vs each mutant) and normalized barplot of LD50
 #   5) Exports a supplemental table (AIC + selected model + LD50 mean±SEM + p)
-#
-# NOTE:
-#   - This script auto-detects column names for UV dose, survival, and replicate.
-#   - Survival can be in fraction (0–1) or percent (0–100); it will be converted to percent.
+
 # ==============================================================================
 
 # 0. PACKAGE MANAGEMENT --------------------------------------------------------
@@ -58,7 +54,7 @@ rep_col    <- "rep"
 
 
 # Define global strain order and facet arrangement
-strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "aRNase_J", "PolB", "AP_lyase")
+strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "Eta", "HAN", "aRNase_J", "PolB", "AP_lyase")
 
 # Clean & standardize
 df <- df_raw %>%
@@ -74,7 +70,6 @@ df <- df_raw %>%
   )
 
 # Convert survival to percent 
-# (heuristic: if max <= 1.5, treat as fraction)
 if (max(df$Surv, na.rm = TRUE) <= 1.5) {
   df <- df %>% mutate(Surv = Surv * 100)
 }
@@ -84,7 +79,7 @@ df_rep <- df %>%
   group_by(Strain, BioRep, UV) %>%
   summarise(Surv = mean(Surv, na.rm = TRUE), .groups = "drop")
 
-# Summary across biological replicates (for plotting mean ± SE)
+# Summary across biological replicates
 df_ss <- df_rep %>%
   group_by(Strain, UV) %>%
   summarise(
@@ -506,6 +501,7 @@ table_data <- ld50_summary %>%
     AIC_Bi     = round(AIC_Bi, 1)
   )
 
+#Supplementary table
 pub_table <- table_data %>%
   gt() %>%
   tab_header(
@@ -541,26 +537,22 @@ gtsave(pub_table, "UV_sensitivity/∆NER/03_output/Table_1_UV_Sensitivity.png")
 # Note: LD50_mean is the LD50, LD50_sem is the SEM, and p_value is the p-value
 uv_stats_csv <- ld50_summary %>%
   mutate(
-    # Clean up strain names for the CSV using your legend mapping
     Strain_Label = legend_labels[as.character(Strain)],
     # Rounding for clean reporting
     LD50 = round(LD50_mean, 2),
     SEM = round(LD50_sem, 2),
-    # Use scientific notation for very small p-values
+    #scientific notation
     `p-value` = format.pval(p_value, digits = 3),
     Significance = if_else(stars == "" | is.na(stars), "ns", stars)
   ) %>%
-  # Use explicit dplyr::select to prevent MASS package conflicts
   dplyr::select(Strain = Strain_Label, LD50, SEM, `p-value`, Significance)
 
-# Define output path
+
 out_csv_uv <- "UV_sensitivity/∆NER/03_output/UV_Sensitivity_LD50_Stats.csv"
 
 # Save to CSV
 write.csv(uv_stats_csv, out_csv_uv, row.names = FALSE)
 
-# Print confirmation to console
-print("--- UV Sensitivity (LD50) Statistical Summary ---")
 print(uv_stats_csv)
 
 ########## LD50 bar plot generation ##########
@@ -660,7 +652,7 @@ plot_bars <- ggplot(ld50_norm_data, aes(x = Strain, y = LD50_norm, fill = Strain
     panel.grid.minor = element_blank()
   )
 
-# Display the bar plot
+
 print(plot_bars)
 
 # Export the plot

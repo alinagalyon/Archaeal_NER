@@ -6,11 +6,11 @@
 #      (AIC-based selection; bi-exp only if >2 AIC points better)
 #   2) Computes x50 (time to 50% CPD signal remaining) using root-finding
 #      on the selected model
-#   3) Calculates x50 PER BIOLOGICAL REPLICATE and summarizes across replicates
+#   3) Calculates x50 per biological replicate and summarizes across replicates
 #      (Standard Error of the Mean derived from replicate-level x50 values)
 #   4) Performs statistical comparisons vs TS559 using a two-tailed T-test 
 #      (unpooled variance/Welch-style logic with actual degrees of freedom)
-#   5) Generates publication-quality faceted repair kinetics plots with
+#   5) Generates faceted repair kinetics plots with
 #      fitted curves, x50 vertical lines, and annotations
 #   6) Exports summary statistics table (x50, SEM, p-value, significance)
 #   7) Produces normalized bar plot of relative repair time (x50 / TS559)
@@ -20,7 +20,7 @@
 #   - Model selection is automated via AIC to prevent overfitting
 #   - x50 defined as time at which fitted curve crosses 50% of t0 intensity
 #   - Statistics utilize actual sample sizes (n) for degree of freedom 
-#     calculations, providing more accurate p-values than a Z-test
+#     calculations
 #   - TS559 curve duplicated across facets for visual comparison
 # ==============================================================================
 # ==============================================================================
@@ -42,9 +42,8 @@ strain_colors <- c(
   "TS559"      = "black", 
   "∆aXPB"      = "darkturquoise", 
   "∆aXPD"      = "palegreen4", 
-  "∆aXPF"      = "gold1", 
+  "∆aXPF"      = "gold1", "∆Eta"       = "plum",
   "∆HAN"       = "steelblue3",
-  "∆Eta"       = "plum",
   "∆aRNase J"  = "red2", 
   "∆PolB"      = "lightsalmon",
   "AP lyase"  =  "mediumpurple3"
@@ -52,7 +51,7 @@ strain_colors <- c(
 
 raw <- read.csv(infile)
 
-# Clean data and add ∆ prefix to mutants to match palette names
+# Clean data and add ∆ prefix to mutants 
 df <- raw %>%
   drop_na(Intensity) %>%
   filter(!is.na(Strain)) %>%
@@ -254,7 +253,7 @@ out_csv <- "slot_blot_repair/03_output/Repair_Kinetics_Stats_Summary.csv"
 # Save the file
 write.csv(csv_output, out_csv, row.names = FALSE)
 
-# Display a preview in the console
+
 print("--- Summary of Kinetics Statistics ---")
 print(csv_output)
 
@@ -280,7 +279,7 @@ repair_norm_data <- results %>%
     # Normalize the x50 and the SE
     x50_norm = x50_strain / x50_ts_val,
     SE_norm  = SE / x50_ts_val,
-    # Clean up names for the X-axis (remove the Delta for cleaner labels if desired)
+    # Clean up names for the X-axis 
     Strain_Label = gsub("∆", "", Strain)
   ) %>%
   # Ensure TS559 is first
@@ -288,7 +287,7 @@ repair_norm_data <- results %>%
 
 # 2. Plotting
 plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill = Strain)) +
-  # Draw the bars (skinnier and taller as per your previous preference)
+  # Draw the bars
   geom_col(color = "black", alpha = 0.85, linewidth = 0.8, width = 0.6) + 
   
   # Add Error Bars
@@ -339,10 +338,10 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   theme(
     plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
     plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
-    axis.title    = element_text(face = 'bold', size = 28),
     axis.title.y = element_markdown(), 
     axis.text     = element_text(size = 23, face = 'bold', color = "black"),
     axis.text.x   = element_text(angle = 45, hjust = 1),
+    axis.title.x = element_blank(),
     legend.position = "none",
     panel.border    = element_blank(),              
     axis.line       = element_line(color = "black", linewidth = 1), 

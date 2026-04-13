@@ -25,7 +25,7 @@ df <- df %>% na.omit()
 # 2. DATA AGGREGATION & STATISTICS ---------------------------------------------
 
 # Define the order for strains in the analysis
-strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "aRNase_J", "PolB",
+strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "Eta", "HAN", "aRNase_J", "PolB",
                   "AP_lyase")
 
 df_ss <- df %>% 
@@ -41,20 +41,17 @@ df_ss <- df %>%
             .groups   = 'drop')
 
 # 3. FACET PREPARATION ---------------------------------------------------------
-# Goal: Duplicate the control (TS559) data across every facet for direct comparison
 
 # Identify all mutant strains
 mutants <- df_ss %>% filter(Strain != "TS559") %>% distinct(Strain) %>% pull(Strain)
 
 # Create a faceted dataframe: 
-# Combine the mutants (each assigned to their own facet) with the control 
-# (duplicated across all mutant facets)
 df_facets <- bind_rows(
   df_ss %>% filter(Strain != "TS559") %>% mutate(Facet = Strain),
   df_ss %>% filter(Strain == "TS559") %>% crossing(Facet = mutants)
 )
 
-# Create custom labels for facet headers using the Delta (Δ) symbol
+# Add delta symbol
 facet_labels <- setNames(
   # gsub replaces the underscore "_" with a space " " in the mutant names
   paste0("TS559 vs \u2206", gsub("_", " ", mutants)), 
@@ -65,14 +62,12 @@ facet_labels <- setNames(
 # 4. DATA VISUALIZATION --------------------------------------------------------
 
 uv_sens_plot <- ggplot(df_facets, aes(x = UV, y = mean_surv, color = Strain, fill = Strain, group = Strain)) +
-  # Add individual points and connecting lines
   geom_point(size = 1.5, alpha = 0.8) +
   geom_line() +
   
   # Add Standard error (SE) ribbons for confidence intervals
   geom_ribbon(aes(ymin = LL, ymax = UL), alpha = 0.35, show.legend = FALSE, color = NA) +
   
-  # Define (consistent) custom color palette for strains
   scale_color_manual(
     breaks = strain_order,
     values = c("black", "darkturquoise", "palegreen4", "gold1", 

@@ -1,9 +1,10 @@
 # ==============================================================================
 # Script Name: 5-FOA Survival Assay (5 mM) - Box & Whisker Plot
 # Project: Archaeal NER Manuscript
-# Description: Calculates p-values (Mutants vs. TS559) and visualizes median survival 
-#              and variance in 5 mM 5-FOA.
-#              Statistical testing uses log10-transformed data + ANOVA + Dunnett's test.
+# Description: Calculates p-values (Mutants vs. TS559) via one-sided Welch test
+#   based on a priori hypothesis of inc mutagenesis and visualizes median survival 
+#   and variance in 5 mM 5-FOA.
+#   Statistical testing uses log10-transformed data + ANOVA + Dunnett's test.
 # ==============================================================================
 
 library(ggplot2)
@@ -14,8 +15,8 @@ library(emmeans)
 # 1. SETUP ORDER AND COLORS ---------------------------------------------------
 
 # Define order and colors:
-strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", 
-                  "∆HAN", "∆Eta", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
+strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", "∆Eta",
+                  "∆HAN",  "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
 
 strain_colors <- c(
   "TS559"          = "black", 
@@ -60,7 +61,7 @@ sig_data <- df %>%
     p_val = t.test(
       logSurv,
       ts559_data,
-      alternative = "greater",   # <-- one-sided test
+      alternative = "greater",   #  one-sided test
       var.equal = FALSE          # Welch
     )$p.value,
     max_val = max(Surv),
@@ -151,10 +152,9 @@ foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
     panel.grid.minor = element_blank()
   )
 
-# Display
 print(foa_survival_plot)
 
-# Save as publication-quality PDF
+# Save as PDF
 ggsave("plated_mutagenesis/03_output/5foa_survival_boxplot.pdf", 
        plot = foa_survival_plot, 
        device = cairo_pdf, 
@@ -172,7 +172,7 @@ df_stats_foa <- df %>%
     .groups = 'drop'
   )
 
-# 2. Prepare significance data (including TS559 as "ns")
+# 2. Prepare significance data 
 sig_summary_foa <- sig_data %>%
   dplyr::select(Strain, p_val, stars) %>%
   add_row(Strain = factor("TS559", levels = strain_order), p_val = 1, stars = "ns")
@@ -191,7 +191,7 @@ final_csv_foa <- df_stats_foa %>%
 # 4. Save to CSV
 write.csv(final_csv_foa, "plated_mutagenesis/03_output/5foa_survival_stats.csv", row.names = FALSE)
 
-# Preview in console
+
 print("--- ANOVA on log10(Surv + 1) ---")
 print(summary(fit))
 

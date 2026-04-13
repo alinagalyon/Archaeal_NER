@@ -4,7 +4,7 @@
 # Date: 2026-02-26
 # Description: This script summarizes the LD50 values, the time to repair 50% of
 # CPDs after UV irradiation, the cell count/survival when plated on 5 mM 5-FOA,
-# and the cell count/survival when plated on 3 mM lovastatin.
+# and the cell count/survival when plated on 3 µM lovastatin.
 # ==============================================================================
 
 library(dplyr)
@@ -87,8 +87,8 @@ strain_meta <- tibble::tribble(
   "∆aXPB",       "ΔaXPB",       "Mutants",
   "∆aXPD",       "ΔaXPD",       "Mutants",
   "∆aXPF",       "ΔaXPF",       "Mutants",
-  "∆HAN",        "ΔHAN",        "Mutants",
   "∆Eta",        "ΔEta",        "Mutants",
+  "∆HAN",        "ΔHAN",        "Mutants",
   "∆aRNase J",   "ΔaRNase J",   "Mutants",
   "∆PolB",       "ΔPolB",       "Mutants",
   "∆AP lyase",   "ΔAP lyase",   "Mutants"
@@ -184,7 +184,7 @@ summary_heatmap <- table_df %>%
   ) %>%
 
   
-  # Your baseline manual fill (kept)
+  # baseline manual fill 
   tab_style(
     style = cell_fill(color = rev(blue_10)[1]), 
     locations = cells_body(columns = txt_uv, rows = `Tko_strain` == "TS559")
@@ -194,7 +194,7 @@ summary_heatmap <- table_df %>%
     locations = cells_body(columns = c(txt_rep, txt_foa, txt_lova), rows = `Tko_strain` == "TS559")
   ) %>%
   
-  # Heatmap Coloring (kept)
+  # Heatmap coloring 
   data_color(
     columns = uv_val, target_columns = txt_uv,
     fn = col_bin(palette = rev(green_10), bins = 10, domain = range(table_df$uv_val, na.rm = TRUE)),
@@ -221,7 +221,7 @@ summary_heatmap <- table_df %>%
     columns = c(txt_uv, txt_rep, txt_foa, txt_lova)
   ) %>%
   
-  # TOP ALIGNMENT (kept)
+  # Top alignment 
   tab_style(
     style = cell_text(v_align = "top"),
     locations = cells_column_labels()
@@ -229,7 +229,7 @@ summary_heatmap <- table_df %>%
   
   cols_label(
     `Tko_strain` = html("<i>T. kodakarensis</i><br>strain"),
-    #`Gene ID`    = html("Gene ID"),
+    #`Gene ID`    = html("Gene ID"), #removing Gene id since it adds clutter
     txt_uv       = html("UV<br>LD<sub>50</sub> (J/m<sup>2</sup>)"),
     txt_rep      = html("CPD repair<br>x<sub>50</sub> (min)"),
     txt_foa      = html("5-FOA<br>/10<sup>7</sup> CFUs"),
