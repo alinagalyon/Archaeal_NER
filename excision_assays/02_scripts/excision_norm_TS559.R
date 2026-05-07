@@ -18,6 +18,7 @@
 # 0. LOAD PACKAGES -------------------------------------------------------------
 
 library(tidyverse)
+library(ggpattern)
 
 # 1. INPUT / OUTPUT ------------------------------------------------------------
 
@@ -298,3 +299,248 @@ ggsave(
   dpi = 600
 )
 
+# 11. 120- AND 240-MIN BAR PLOT ------------------------------------------------
+# STATISTICS: ONE-SIDED WELCH TESTS VS TS559 AT 120 AND 240 MIN ----------------
+
+eligible_stats_times <- c(120, 240)
+
+pvals_120_240 <- df_120_240 %>%
+  filter(Recovery_time %in% eligible_stats_times) %>%
+  group_by(Recovery_time) %>%
+  group_modify(~ {
+    x_ts559 <- .x %>%
+      filter(Strain == "TS559") %>%
+      pull(Norm_signal)
+    
+    eligible_strains <- .x %>%
+      count(Strain, name = "n") %>%
+      filter(Strain != "TS559", n >= 2) %>%
+      pull(Strain) %>%
+      as.character()
+    
+    map_dfr(eligible_strains, function(s) {
+      x_mut <- .x %>%
+        filter(Strain == s) %>%
+        pull(Norm_signal)
+      
+      tt <- t.test(
+        x = x_mut,
+        y = x_ts559,
+        alternative = "less",
+        var.equal = FALSE
+      )
+      
+      tibble(
+        group1 = "TS559",
+        group2 = s,
+        p = tt$p.value
+      )
+    })
+  }) %>%
+  ungroup() %>%
+  mutate(
+    Recovery_label = factor(
+      Recovery_time,
+      levels = c(120, 240),
+      labels = c("2 hr", "4 hr")
+    ),
+    p.adj = p.adjust(p, method = "holm"),
+    p.adj.signif = case_when(
+      p.adj <= 0.0001 ~ "****",
+      p.adj <= 0.001  ~ "***",
+      p.adj <= 0.01   ~ "**",
+      p.adj <= 0.05   ~ "*",
+      TRUE            ~ "ns"
+    )
+  ) %>%
+  left_join(
+    df_120_240_ss %>% select(Strain, Recovery_label, UL),
+    by = c("group2" = "Strain", "Recovery_label")
+  ) %>%
+  mutate(
+    group2 = factor(group2, levels = strain_order),
+    y.position = UL + 0.10
+  )
+
+
+outfile_barplot_120_240 <- "excision_assays/03_output/Excision_repair_120_240_barplot.png"
+
+df_120_240 <- df %>%
+  filter(Recovery_time %in% c(120, 240)) %>%
+  mutate(
+    Recovery_label = factor(
+      Recovery_time,
+      levels = c(120, 240),
+      labels = c("2 hr", "4 hr")
+    )
+  )
+
+df_120_240_ss <- df_120_240 %>%
+  group_by(Strain, Recovery_label) %>%
+  summarize_signal(Norm_signal) %>%
+  ungroup() %>%
+  mutate(Strain = factor(Strain, levels = strain_order))
+
+text_y_120_240 <- df_120_240 %>%
+  group_by(Strain, Recovery_label) %>%
+  summarise(
+    max_point = max(Norm_signal, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    text_y = max_point + 0.04,
+    star_y = max_point + 0.11
+  )
+df_120_240_ss <- df_120_240_ss %>%
+  left_join(text_y_120_240, by = c("Strain", "Recovery_label"))
+
+df_120_240_points <- df_120_240 %>%
+  mutate(
+    point_fill = if_else(Strain == "TS559", "TS559_point", as.character(Strain))
+  )
+
+point_fill_colors <- c(
+  "TS559_point" = "grey60",
+  strain_colors[names(strain_colors) != "TS559"]
+)
+
+bar_plot_120_240 <- ggplot(
+  df_120_240_ss,
+  aes(
+    x = Strain,
+    y = mean_signal,
+    fill = Strain,
+    pattern = Recovery_label,
+    group = Recovery_label
+  )
+) +
+  geom_col_pattern(
+    position = position_dodge(width = 0.75),
+    width = 0.48,
+    color = "black",
+    linewidth = 0.5,
+    alpha = 0.85,
+    pattern_fill = "black",
+    pattern_color = "black",
+    pattern_angle = 45,
+    pattern_density = 0.25,
+    pattern_spacing = 0.035,
+    pattern_key_scale_factor = 0.6
+  ) +
+  geom_errorbar(
+    aes(
+      ymin = LL,
+      ymax = UL,
+      group = Recovery_label
+    ),
+    position = position_dodge(width = 0.75),
+    width = 0.16,
+    linewidth = 0.7
+  ) +
+  geom_point(
+    data = df_120_240_points,
+    aes(
+      x = Strain,
+      y = Norm_signal,
+      fill = point_fill,
+      group = Recovery_label
+    ),
+    inherit.aes = FALSE,
+    shape = 21,
+    size = 0.5,
+    alpha = 0.8,
+    stroke = 0.7,
+    color = "black",
+    position = position_jitterdodge(
+      jitter.width = 0.14,
+      jitter.height = -0.02,
+      dodge.width = 0.65
+    )
+  ) +
+  geom_text(
+    aes(
+      y = case_when(
+        Strain == "∆AP lyase" & Recovery_label == "2 hr" ~ UL + 0.01,
+        Strain == "∆AP lyase" & Recovery_label == "4 hr" ~ UL + 0.09,
+        TRUE ~ UL + 0.07
+      ),
+      label = round(mean_signal, 2),
+      group = Recovery_label
+    ),
+    position = position_dodge(width = 0.75),
+    size = 4,
+    fontface = "bold",
+    vjust = 0
+  ) +
+  geom_text(
+    data = pvals_120_240,
+    aes(
+      x = group2,
+      y = case_when(
+        group2 == "∆AP lyase" & Recovery_label == "2 hr" ~ UL + 0.07,
+        group2 == "∆AP lyase" & Recovery_label == "4 hr" ~ UL + 0.15,
+        TRUE ~ y.position
+      ),
+      label = p.adj.signif,
+      group = Recovery_label
+    ),
+    inherit.aes = FALSE,
+    position = position_dodge(width = 0.75),
+    size = 4.5,
+    fontface = "bold",
+    vjust = 0
+  ) +
+  scale_fill_manual(
+    values = c(strain_colors, point_fill_colors),
+    guide = "none"
+  ) +
+  scale_pattern_manual(
+    values = c("2 hr" = "stripe", "4 hr" = "none"),
+    name = NULL
+  ) +
+  guides(
+    pattern = guide_legend(
+      override.aes = list(
+        fill = "grey95"
+      )
+    )
+  ) +
+  scale_y_continuous(
+    limits = c(0, max(pvals_120_240$y.position, na.rm = TRUE) + 0.12),
+    breaks = seq(0, 1.2, 0.2),
+    expand = expansion(mult = c(0, 0.02))
+  ) +
+  labs(
+    x = NULL,
+    y = "Relative excision signal\n(normalized to TS559 at 4 hr)"
+  ) +
+  theme_minimal(base_size = 20) +
+  theme(
+    axis.title       = element_text(face = "bold", size = 18),
+    axis.text.y =   element_text(face = "bold", color = "black", size = 20),
+    axis.text.x = element_text(
+      face = "bold",
+      color = "black",
+      size = 18,
+      angle = 45,
+      hjust = 1
+    ),
+    legend.text      = element_text(face = "bold", size = 20),
+    legend.position  = "top",
+    legend.key       = element_rect(fill = "pink", color = NA),
+    legend.box.margin = margin(b = 8),
+    panel.grid.minor = element_blank(),
+    panel.border     = element_blank(),
+    axis.line        = element_line(color = "black", linewidth = 0.9)
+  )
+
+print(bar_plot_120_240)
+
+ggsave(
+  filename = outfile_barplot_120_240,
+  plot = bar_plot_120_240,
+  width = 9,
+  height = 6,
+  units = "in",
+  dpi = 600
+)
