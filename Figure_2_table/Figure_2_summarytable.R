@@ -64,13 +64,13 @@ repair_data <- read_csv(
   dplyr::select(Strain, rep_val = x50, rep_sem = SEM, rep_sig = stars)
 
 foa_data <- read_csv(
-  "plated_mutagenesis/03_output/5foa_survival_stats.csv",
+  "mutagenesis_assays/03_output/5foa_survival_stats.csv",
   show_col_types = FALSE
 ) %>%
   dplyr::select(Strain, foa_val = Avg_Survival, foa_sem = SEM, foa_sig = Significance)
 
 lova_data <- read_csv(
-  "plated_mutagenesis/03_output/lova_survival_stats.csv",
+  "mutagenesis_assays/03_output/lova_survival_stats.csv",
   show_col_types = FALSE
 ) %>%
   dplyr::select(Strain, lova_val = Avg_Survival, lova_sem = SEM, lova_sig = Significance)

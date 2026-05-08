@@ -46,7 +46,7 @@ strain_colors <- c(
   "∆HAN"       = "steelblue3",
   "∆aRNase J"  = "red2", 
   "∆PolB"      = "lightsalmon",
-  "AP lyase"  =  "mediumpurple3"
+  "∆AP lyase"  =  "mediumpurple3"
 )
 
 raw <- read.csv(infile)
@@ -57,7 +57,11 @@ df <- raw %>%
   filter(!is.na(Strain)) %>%
   mutate(Strain = stringr::str_trim(as.character(Strain))) %>%
   mutate(Strain = if_else(Strain == "TS559", Strain, paste0("∆", Strain))) %>%
-  mutate(Strain = factor(Strain, levels = names(strain_colors)))
+  mutate(Strain = stringr::str_replace_all(Strain, "_", " ")) %>%
+  mutate(Strain = factor(
+    Strain,
+    levels = stringr::str_replace_all(names(strain_colors), "_", " ")
+  ))
 
 # Strain-level means for plot points
 df_ss <- df %>%
@@ -107,7 +111,14 @@ fit_logic <- function(d, is_replicate = TRUE) {
                   y = if(best=="bi") f_bi(tgrid, par_hat["A1"], par_hat["k1"], par_hat["A2"], par_hat["k2"], par_hat["C"])
                   else f_single(tgrid, par_hat["A"], par_hat["k"], par_hat["C"]))
   
-  list(x50 = x50, preds = preds, model = best, fit = fit)
+  list(
+    x50 = x50,
+    preds = preds,
+    model = best,
+    AIC_single = get_aic(m1),
+    AIC_bi = get_aic(m2),
+    fit = fit
+  )
 }
 
 # ------------------------- 4. STATS & LABELS ----------------------------------
@@ -122,8 +133,16 @@ strain_fits <- df_ss %>%
   group_by(Strain) %>%
   group_map(~ {
     res <- fit_logic(.x, is_replicate = FALSE)
-    tibble(Strain = .y$Strain, x50_strain = res$x50, preds = list(res$preds))
-  }) %>% bind_rows()
+    tibble(
+      Strain = .y$Strain,
+      x50_strain = res$x50,
+      AIC_single = res$AIC_single,
+      AIC_bi = res$AIC_bi,
+      ModelUsed = if_else(res$model == "bi", "Bi-exponential", "Single Exponential"),
+      preds = list(res$preds)
+    )
+  }) %>%
+  bind_rows()
 
 results <- rep_results %>%
   group_by(Strain) %>%
@@ -139,10 +158,12 @@ SE_ts  <- results$SE[results$Strain == "TS559"]
 
 results <- results %>%
   mutate(
-    t_stat = (x50_strain - x50_ts) / sqrt(SE^2 + SE_ts^2),
+    se_diff  = sqrt(SE^2 + SE_ts^2),
+    t_stat   = (x50_strain - x50_ts) / se_diff,
+    df_actual = n_reps + results$n_reps[results$Strain == "TS559"] - 2,
     pval = case_when(
       Strain == "TS559" ~ NA_real_,
-      TRUE ~ pt(t_stat, df = Inf, lower.tail = FALSE)
+      TRUE ~ 2 * pt(abs(t_stat), df = df_actual, lower.tail = FALSE)
     ),
     stars = case_when(
       Strain == "TS559" ~ "",
@@ -153,21 +174,8 @@ results <- results %>%
     ),
     x50_display = if_else(x50_strain > 1000, "> 1000", as.character(round(x50_strain, 0))),
     label_html = paste0(
-      "<b>", Strain, "</b>: ", "x<sub>50</sub> = ", x50_display, " min",
+      "<b>", Strain, "</b>: x<sub>50</sub> = ", x50_display, " min",
       if_else(Strain == "TS559", "", paste0("<br>", stars))
-    )
-  )
-results <- results %>%
-  mutate(
-    # Calculate pooled or Welch-style SE
-    se_diff = sqrt(SE^2 + SE_ts^2),
-    t_stat = (x50_strain - x50_ts) / se_diff,
-    # Use  degrees of freedom (approximation: n_reps + n_ts - 2)
-    # Assuming n_reps is roughly equal across strains
-    df_actual = n_reps + results$n_reps[results$Strain == "TS559"] - 2,
-    pval = case_when(
-      Strain == "TS559" ~ NA_real_,
-      TRUE ~ 2 * pt(abs(t_stat), df = df_actual, lower.tail = FALSE) # Two-tailed test
     )
   )
 # ------------------------- 5. FACET MAPPING -----------------------------------
@@ -285,6 +293,23 @@ repair_norm_data <- results %>%
   # Ensure TS559 is first
   mutate(Strain = factor(Strain, levels = names(strain_colors)))
 
+repair_norm_data <- repair_norm_data %>%
+  mutate(
+    star_y = x50_norm + SE_norm + 1.3,
+    value_y = x50_norm + SE_norm + 1,
+    
+    # shift specific strains downward
+    star_y = case_when(
+      Strain %in% c("∆AP_lyase", "∆aXPB") ~ star_y - 0.65,
+      TRUE ~ star_y
+    ),
+    
+    value_y = case_when(
+      Strain %in% c("∆AP_lyase", "∆aXPB") ~ value_y - 0.65,
+      TRUE ~ value_y
+    )
+  )
+
 # 2. Plotting
 plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill = Strain)) +
   # Draw the bars
@@ -298,12 +323,16 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   
   # Add Significance Stars and repair time labels
   geom_text(
-    aes(y = x50_norm + SE_norm + 0.9, label = stars), 
-    size = 7, fontface = "bold", vjust = 0
+    aes(y = star_y, label = stars), 
+    size = 7,
+    fontface = "bold",
+    vjust = 0
   ) +
+  
   geom_text(
-    aes(y = x50_norm + SE_norm + 0.7, label = round(x50_norm, digits = 3)),
-    size = 8, fontface = "bold"
+    aes(y = value_y, label = round(x50_norm, digits = 3)),
+    size = 8,
+    fontface = "bold"
   ) +
   geom_point(
     data = repair_norm_points,
@@ -312,7 +341,7 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
       y = x50_norm_rep,
       fill = Strain
     ),
-    position = position_jitter(width = 0.2, height = 0),
+    position = position_jitter(width = 0.3, height = 0),
     inherit.aes = FALSE,
     shape = 21,
     size = 2,
@@ -327,7 +356,7 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   scale_fill_manual(values = strain_colors) +
   scale_y_continuous(
     expand = expansion(mult = c(0, 0.1)), 
-    limits = c(0, 9) # Let it auto-scale based on the slowest repairer
+    limits = c(0, 10) # Let it auto-scale based on the slowest repairer
   ) +
   labs(
     #title = "Relative CPD Repair Efficiency",
@@ -338,7 +367,7 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   theme(
     plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
     plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
-    axis.title.y = element_markdown(), 
+    axis.title.y = element_markdown(size = 24, face = "bold"), 
     axis.text     = element_text(size = 23, face = 'bold', color = "black"),
     axis.text.x   = element_text(angle = 45, hjust = 1),
     axis.title.x = element_blank(),
@@ -357,6 +386,69 @@ ggsave(
   units = "in",
   width = 16,
   height = 10
+)
+
+library(gt)
+
+# ---------------------- SUPPLEMENTARY TABLE: REPAIR ----------------------
+
+repair_table_data <- results %>%
+  mutate(
+    x50_mean = round(x50_strain, 1),
+    x50_sem  = round(SE, 1),
+    p_value = if_else(
+      Strain == "TS559",
+      NA_character_,
+      sprintf("%.4f", pval)
+    ),
+    AIC_Single = if_else(is.infinite(AIC_single), "Inf", sprintf("%.1f", AIC_single)),
+    AIC_Bi     = if_else(is.infinite(AIC_bi), "Inf", sprintf("%.1f", AIC_bi)),
+    ModelUsed  = if_else(ModelUsed == "Bi-exponential", "Bi-Exponential", "Single Exponential")
+  ) %>%
+  dplyr::select(
+    Strain,
+    n_reps,
+    x50_mean,
+    x50_sem,
+    p_value,
+    stars,
+    AIC_Single,
+    AIC_Bi,
+    ModelUsed
+  )
+
+pub_table_repair <- repair_table_data %>%
+  gt() %>%
+  tab_header(
+    title = "Supplementary Table 2. CPD Repair Kinetics Parameters",
+    subtitle = html("x<sub>50</sub> values computed per biological replicate; AIC from mean fits")
+  ) %>%
+  cols_label(
+    Strain     = "Strain",
+    n_reps     = "n (bio reps)",
+    x50_mean   = html("x<sub>50</sub> mean (min)"),
+    x50_sem    = html("x<sub>50</sub> SEM"),
+    p_value    = "p vs TS559",
+    stars      = "Sig.",
+    AIC_Single = "AIC (Single-Exp)",
+    AIC_Bi     = "AIC (Bi-Exp)",
+    ModelUsed  = "Selected Model"
+  ) %>%
+  tab_source_note(
+    source_note = html(
+      "Model selection by AIC; bi-exponential model selected only if >2 AIC points better than the single-exponential model. Significance from t-test on replicate x<sub>50</sub> values vs TS559."
+    )
+  ) %>%
+  tab_style(
+    style = cell_text(weight = "bold"),
+    locations = cells_column_labels()
+  )
+
+print(pub_table_repair)
+
+gtsave(
+  pub_table_repair,
+  "slot_blot_repair/03_output/Table_2_CPD_Repair_Kinetics.png"
 )
 
 
