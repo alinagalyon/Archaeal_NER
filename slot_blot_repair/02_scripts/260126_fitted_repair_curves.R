@@ -367,7 +367,7 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   theme(
     plot.title    = element_text(face = 'bold', size = 26, hjust = 0.5),
     plot.subtitle = element_text(size = 14, hjust = 0.5, face = "italic"),
-    axis.title.y = element_markdown(size = 24, face = "bold"), 
+    axis.title.y = element_markdown(size = 28, face = "bold"), 
     axis.text     = element_text(size = 23, face = 'bold', color = "black"),
     axis.text.x   = element_text(angle = 45, hjust = 1),
     axis.title.x = element_blank(),
