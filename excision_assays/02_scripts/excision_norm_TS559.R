@@ -404,6 +404,14 @@ point_fill_colors <- c(
   strain_colors[names(strain_colors) != "TS559"]
 )
 
+df_120_240_ss <- df_120_240_ss %>%
+  mutate(
+    stripe_fill = if_else(
+      Strain == "TS559" & Recovery_label == "2 hr",
+      "grey75",
+      "black"
+    )
+  )
 bar_plot_120_240 <- ggplot(
   df_120_240_ss,
   aes(
@@ -415,18 +423,22 @@ bar_plot_120_240 <- ggplot(
   )
 ) +
   geom_col_pattern(
+    aes(
+      pattern_fill = stripe_fill,
+      pattern_colour = stripe_fill
+    ),
     position = position_dodge(width = 0.75),
     width = 0.48,
     color = "black",
     linewidth = 0.5,
     alpha = 0.85,
-    pattern_fill = "black",
-    pattern_color = "black",
     pattern_angle = 45,
     pattern_density = 0.25,
     pattern_spacing = 0.035,
     pattern_key_scale_factor = 0.6
   ) +
+  scale_pattern_fill_identity() +
+  scale_pattern_colour_identity() +
   geom_errorbar(
     aes(
       ymin = LL,
