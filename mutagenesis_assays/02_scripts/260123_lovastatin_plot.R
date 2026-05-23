@@ -15,7 +15,7 @@ library(ggtext)
 
 # Define order and colors:
 strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", 
-                  "∆Eta", "∆HAN", "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
+                  "∆Eta", "∆HAN", "∆aRNase J", "∆PolB", "∆AP lyase", "∆m5C RNA Mtase")
 
 strain_colors <- c(
   "TS559"          = "black", 
@@ -27,17 +27,17 @@ strain_colors <- c(
   "∆aRNase J"      = "red2", 
   "∆PolB"          = "lightsalmon",
   "∆AP lyase"      = "mediumpurple3", 
-  "∆5mC RNA Mtase" = "darkolivegreen4"
+  "∆m5C RNA Mtase" = "darkolivegreen4"
 )
 
 # Load the data and normalize strain names 
-df <- read.csv("plated_mutagenesis/01_input/250326_lova_data.csv") %>%
+df <- read.csv("mutagenesis_assays/01_input/250326_lova_data.csv") %>%
   mutate(
     Strain = stringr::str_trim(Strain),
     Strain = dplyr::recode(
       Strain,
       "∆aRNase_J" = "∆aRNase J",
-      "∆5mc_RNA_Mtase" = "∆5mC RNA Mtase",
+      "∆m5c_RNA_Mtase" = "∆m5C RNA Mtase",
       "∆AP_lyase" = "∆AP lyase"
     ),
     Surv = as.numeric(Surv)
@@ -106,7 +106,7 @@ x_labels <- c(
   "∆aRNase J" = "∆aRNase J",
   "∆PolB" = "∆PolB",
   "∆AP lyase" = "∆AP lyase",
-  "∆5mC RNA Mtase" = "∆5mC\nRNA Mtase"
+  "∆m5C RNA Mtase" = "∆m5C\nRNA Mtase"
 )
 
 lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
@@ -162,7 +162,7 @@ lova_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
 print(lova_survival_plot)
 
 ggsave(
-  "plated_mutagenesis/03_output/lovastatin_survival.pdf", 
+  "mutagenesis_assays/03_output/lovastatin_survival.pdf", 
   plot = lova_survival_plot, 
   device = cairo_pdf, 
   width = 16, 
@@ -193,6 +193,6 @@ final_csv <- df_stats %>%
   ) %>%
   dplyr::select(Strain, Avg_Survival, SEM, p_val, Significance)
 
-write.csv(final_csv, "plated_mutagenesis/03_output/lova_survival_stats.csv", row.names = FALSE)
+write.csv(final_csv, "mutagenesis_assays/03_output/lova_survival_stats.csv", row.names = FALSE)
 
 print(final_csv)

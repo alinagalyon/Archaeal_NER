@@ -16,7 +16,7 @@ library(emmeans)
 
 # Define order and colors:
 strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", "∆Eta",
-                  "∆HAN",  "∆aRNase J", "∆PolB", "∆AP lyase", "∆5mC RNA Mtase")
+                  "∆HAN",  "∆aRNase J", "∆PolB", "∆AP lyase", "∆m5C RNA Mtase")
 
 strain_colors <- c(
   "TS559"          = "black", 
@@ -28,20 +28,20 @@ strain_colors <- c(
   "∆aRNase J"      = "red2", 
   "∆PolB"          = "lightsalmon",
   "∆AP lyase"      = "mediumpurple3", 
-  "∆5mC RNA Mtase" = "darkolivegreen4"
+  "∆m5C RNA Mtase" = "darkolivegreen4"
 )
 
 # 2. DATA LOADING AND STANDARDIZATION -----------------------------------------
 
 # Read the 5-FOA data and normalize names
-df <- read.csv("plated_mutagenesis/01_input/250912_5foa_data.csv") %>%
+df <- read.csv("mutagenesis_assays/01_input/250912_5foa_data.csv") %>%
   mutate(
     Strain = stringr::str_trim(Strain),
     # Recode underscores to spaces
     Strain = dplyr::recode(Strain, 
                            "∆aRNase_J" = "∆aRNase J",
                            "∆AP_lyase" = "∆AP lyase",
-                           "∆5mc_RNA_Mtase" = "∆5mC RNA Mtase"),
+                           "∆m5c_RNA_Mtase" = "∆m5C RNA Mtase"),
     Surv   = as.numeric(Surv)
   ) %>%
   drop_na(Strain, Surv) %>%
@@ -155,7 +155,7 @@ foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
 print(foa_survival_plot)
 
 # Save as PDF
-ggsave("plated_mutagenesis/03_output/5foa_survival_boxplot.pdf", 
+ggsave("mutagenesis_assays/03_output/5foa_survival_boxplot.pdf", 
        plot = foa_survival_plot, 
        device = cairo_pdf, 
        width = 16, 
@@ -189,7 +189,7 @@ final_csv_foa <- df_stats_foa %>%
   dplyr::select(Strain, Avg_Survival, SEM, p_val, Significance)
 
 # 4. Save to CSV
-write.csv(final_csv_foa, "plated_mutagenesis/03_output/5foa_survival_stats.csv", row.names = FALSE)
+write.csv(final_csv_foa, "mutagenesis_assays/03_output/5foa_survival_stats.csv", row.names = FALSE)
 
 
 print("--- ANOVA on log10(Surv + 1) ---")
