@@ -103,7 +103,7 @@ x_labels <- c(
   "∆aRNase J" = "∆aRNase J",
   "∆PolB" = "∆PolB",
   "∆AP lyase" = "∆AP lyase",
-  "∆5mC RNA Mtase" = "∆5mC\nRNA Mtase"
+  "∆m5C RNA Mtase" = "∆m5C\nRNA Mtase"
 )
 
 foa_survival_plot <- ggplot(df, aes(x = Strain, y = Surv, fill = Strain)) +
