@@ -223,20 +223,74 @@ ld50_summary <- fits_rep %>%
     LD50_mean = mean(LD50_rep, na.rm = TRUE),
     LD50_sd   = sd(LD50_rep, na.rm = TRUE),
     LD50_sem  = LD50_sd / sqrt(n_reps),
-    p_value   = {
+    
+    stats_obj = list({
       x <- na.omit(LD50_rep)
-      if (as.character(dplyr::first(Strain)) == "TS559" || length(x) < 2 || length(ts_ld50) < 2) {
-        NA_real_
+      
+      if (as.character(dplyr::first(Strain)) == "TS559" ||
+          length(x) < 2 ||
+          length(ts_ld50) < 2) {
+        NULL
       } else {
         tryCatch(
-          t.test(x, ts_ld50, alternative = "less", var.equal = FALSE)$p.value,
-          error = function(e) NA_real_
+          t.test(
+            x,
+            ts_ld50,
+            alternative = "less",
+            var.equal = FALSE,
+            conf.level = 0.95
+          ),
+          error = function(e) NULL
         )
       }
-    },
-    stars = p_to_stars(p_value),
+    }),
+    
     .groups = "drop"
-  )
+  ) %>%
+  
+  rowwise() %>%
+  mutate(
+    
+    p_value = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      stats_obj$p.value
+    ),
+    
+    t_statistic = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      unname(stats_obj$statistic)
+    ),
+    
+    df = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      unname(stats_obj$parameter)
+    ),
+    
+    conf_low = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      stats_obj$conf.int[1]
+    ),
+    
+    conf_high = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      stats_obj$conf.int[2]
+    ),
+    
+    effect_size = LD50_mean - mean(ts_ld50, na.rm = TRUE),
+    
+    fold_change = LD50_mean / mean(ts_ld50, na.rm = TRUE),
+    
+    stars = p_to_stars(p_value)
+    
+  ) %>%
+  
+  ungroup() %>%
+  select(-stats_obj)
 
 # choose a strain-level "model used" by majority vote across reps
 model_by_strain <- fits_rep %>%
@@ -465,13 +519,13 @@ ggsave(
 
 # 8. FINAL SUPPLEMENTAL TABLE --------------------------------------------------
 
-# Curve-fit AIC/model info (from mean fits, for stability in reporting)
+# Curve-fit AIC/model info from mean fits, used only for reporting model selection
 curve_fit_tbl <- fits_mean %>%
   transmute(
     Strain = as.character(Strain),
     AIC_Single = AIC_Single_curve,
     AIC_Bi     = AIC_Bi_curve,
-    ModelUsed  = ifelse(ModelUsed_curve == "bi", "Bi-exponential", "Single Exponential")
+    ModelUsed  = ifelse(ModelUsed_curve == "bi", "Bi-exponential", "Single exponential")
   )
 
 table_data <- ld50_summary %>%
@@ -490,37 +544,60 @@ table_data <- ld50_summary %>%
       "AP_lyase" ~ "\u2206AP lyase",
       .default = Strain
     ),
-    LD50_mean = round(LD50_mean, 1),
-    LD50_sem  = round(LD50_sem, 1),
-    p_value   = ifelse(is.na(p_value), NA, signif(p_value, 3))
+    LD50_mean  = round(LD50_mean, 1),
+    LD50_sem   = round(LD50_sem, 1),
+    p_value    = ifelse(is.na(p_value), NA, signif(p_value, 3)),
+    t_statistic = round(t_statistic, 2),
+    df          = round(df, 2)
   ) %>%
   left_join(curve_fit_tbl, by = "Strain") %>%
-  dplyr::select(Strain = Strain_pretty, n_reps, LD50_mean, LD50_sem, p_value, stars, AIC_Single, AIC_Bi, ModelUsed) %>%
   mutate(
     AIC_Single = round(AIC_Single, 1),
     AIC_Bi     = round(AIC_Bi, 1)
+  ) %>%
+  dplyr::select(
+    Strain = Strain_pretty,
+    n_reps,
+    LD50_mean,
+    LD50_sem,
+    p_value,
+    stars,
+    t_statistic,
+    df,
+    AIC_Single,
+    AIC_Bi,
+    ModelUsed
   )
 
-#Supplementary table
 pub_table <- table_data %>%
   gt() %>%
   tab_header(
     title = "Supplementary Table 1. UV Sensitivity and Model Selection Parameters",
-    subtitle = "LD<sub>50<sub> values computed per biological replicate (mean \u00B1 SEM); curves/AIC from mean fits"
+    subtitle = html("LD<sub>50</sub> values computed per biological replicate; curve-fit model selection based on mean survival curves")
   ) %>%
   cols_label(
-    Strain     = "Strain",
-    n_reps     = "n (bio reps)",
-    LD50_mean  = html("LD<sub>50</sub> mean (J/m<sup>2</sup>)"),
-    LD50_sem   = html("LD<sub>50</sub> SEM"),
-    p_value    = "p vs TS559",
-    stars      = "Sig.",
-    AIC_Single = "AIC (Single-Exp)",
-    AIC_Bi     = "AIC (Bi-Exp)",
-    ModelUsed  = "Selected Model"
+    Strain      = "Strain",
+    n_reps      = "n (bio reps)",
+    LD50_mean   = html("LD<sub>50</sub> mean (J/m<sup>2</sup>)"),
+    LD50_sem    = html("LD<sub>50</sub> SEM"),
+    p_value     = html("<i>p</i> vs TS559"),
+    stars       = "Sig.",
+    t_statistic = html("Welch’s <i>t</i>"),
+    df          = "df",
+    AIC_Single  = "AIC (single-exp)",
+    AIC_Bi      = "AIC (bi-exp)",
+    ModelUsed   = "Selected model"
+  ) %>%
+  fmt_missing(
+    columns = everything(),
+    missing_text = "NA"
   ) %>%
   tab_source_note(
-    source_note = "Model selection by AIC (bi-exp only if >2 AIC points better). Significance from t-test on replicate LD<sub>50<sub vs TS559."
+    source_note = html(
+      "LD<sub>50</sub> values were calculated independently for each biological replicate and are reported as mean ± SEM. 
+      Statistical comparisons were performed using one-sided Welch’s t-tests on replicate LD<sub>50</sub> values relative to TS559. 
+      Model selection was performed by AIC using fits to the mean survival curve for each strain; bi-exponential models were selected only when the AIC improved by >2 units relative to the single-exponential model."
+    )
   ) %>%
   tab_style(
     style = cell_text(weight = "bold"),
@@ -528,8 +605,11 @@ pub_table <- table_data %>%
   )
 
 print(pub_table)
-gtsave(pub_table, "UV_sensitivity/∆NER/03_output/Table_1_UV_Sensitivity.png")
 
+gtsave(
+  pub_table,
+  "UV_sensitivity/∆NER/03_output/Table_1_UV_Sensitivity.png"
+)
 
 # 9. EXPORT STATISTICAL SUMMARY CSV --------------------------------------------
 

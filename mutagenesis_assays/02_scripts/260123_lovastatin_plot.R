@@ -10,6 +10,7 @@
 library(ggplot2)
 library(tidyverse)
 library(ggtext)
+library(gt)
 
 # 1. DATA LOADING AND STANDARDIZATION -----------------------------------------
 
@@ -169,30 +170,152 @@ ggsave(
   height = 10
 )
 
-# 5. EXPORT STATISTICAL SUMMARY CSV -------------------------------------------
 
-df_stats <- df %>%
-  group_by(Strain) %>%
-  summarise(
-    Avg_Survival = mean(Surv),
-    SEM = sd(Surv) / sqrt(n()),
+# 5. EXPORT STATISTICAL SUMMARY CSV + SUPPLEMENTARY TABLE ----------------------
+
+# Recalculate stats with full Welch t-test output
+ts559_data <- df %>%
+  dplyr::filter(Strain == "TS559") %>%
+  dplyr::pull(logSurv)
+
+lova_stats <- df %>%
+  dplyr::group_by(Strain) %>%
+  dplyr::summarise(
+    n_reps = dplyr::n(),
+    mean_surv = mean(Surv, na.rm = TRUE),
+    median_surv = median(Surv, na.rm = TRUE),
+    sem_surv = sd(Surv, na.rm = TRUE) / sqrt(n_reps),
+    
+    stats_obj = list({
+      x <- logSurv[!is.na(logSurv)]
+      
+      if (as.character(dplyr::first(Strain)) == "TS559" ||
+          length(x) < 2 ||
+          length(ts559_data) < 2) {
+        NULL
+      } else {
+        tryCatch(
+          t.test(
+            x,
+            ts559_data,
+            alternative = "greater",
+            var.equal = FALSE
+          ),
+          error = function(e) NULL
+        )
+      }
+    }),
+    
     .groups = "drop"
+  ) %>%
+  dplyr::rowwise() %>%
+  dplyr::mutate(
+    p_val = ifelse(is.null(stats_obj), NA_real_, stats_obj$p.value),
+    t_stat = ifelse(is.null(stats_obj), NA_real_, unname(stats_obj$statistic)),
+    df = ifelse(is.null(stats_obj), NA_real_, unname(stats_obj$parameter)),
+    
+    stars = dplyr::case_when(
+      Strain == "TS559" ~ "",
+      p_val < 0.001 ~ "***",
+      p_val < 0.01  ~ "**",
+      p_val < 0.05  ~ "*",
+      TRUE          ~ "ns"
+    )
+  ) %>%
+  dplyr::ungroup() %>%
+  dplyr::select(-stats_obj)
+
+# CSV export
+final_csv <- lova_stats %>%
+  dplyr::mutate(
+    mean_surv = round(mean_surv, 2),
+    median_surv = round(median_surv, 2),
+    sem_surv = round(sem_surv, 2),
+    p_val = format.pval(p_val, digits = 3),
+    Significance = dplyr::if_else(stars == "" | is.na(stars), "ns", stars)
+  ) %>%
+  dplyr::select(
+    Strain,
+    n_reps,
+    mean_surv,
+    median_surv,
+    sem_surv,
+    p_val,
+    t_stat,
+    df,
+    Significance
   )
 
-sig_summary <- sig_data %>%
-  dplyr::select(Strain, p_val, stars) %>%
-  add_row(Strain = factor("TS559", levels = strain_order), p_val = 1, stars = "ns")
-
-final_csv <- df_stats %>%
-  left_join(sig_summary, by = "Strain") %>%
-  mutate(
-    Avg_Survival = round(Avg_Survival, 2),
-    SEM = round(SEM, 2),
-    p_val = format.pval(p_val, digits = 3),
-    Significance = if_else(stars == "" | is.na(stars), "ns", stars)
-  ) %>%
-  dplyr::select(Strain, Avg_Survival, SEM, p_val, Significance)
-
-write.csv(final_csv, "mutagenesis_assays/03_output/lova_survival_stats.csv", row.names = FALSE)
+write.csv(
+  final_csv,
+  "mutagenesis_assays/03_output/lova_survival_stats.csv",
+  row.names = FALSE
+)
 
 print(final_csv)
+
+# Supplementary table
+lova_table_data <- lova_stats %>%
+  dplyr::mutate(
+    mean_surv = round(mean_surv, 1),
+    median_surv = round(median_surv, 1),
+    sem_surv = round(sem_surv, 1),
+    p_val = dplyr::if_else(
+      Strain == "TS559",
+      NA_character_,
+      sprintf("%.4f", p_val)
+    ),
+    t_stat = round(t_stat, 2),
+    df = round(df, 2)
+  ) %>%
+  dplyr::select(
+    Strain,
+    n_reps,
+    mean_surv,
+    median_surv,
+    sem_surv,
+    p_val,
+    t_stat,
+    df,
+    stars
+  )
+
+pub_table_lova <- lova_table_data %>%
+  gt() %>%
+  tab_header(
+    title = "Supplementary Table X. Lovastatin-Resistance Mutagenesis Assay",
+    subtitle = html("Lovastatin-resistant colonies quantified per 10<sup>6</sup> cells")
+  ) %>%
+  cols_label(
+    Strain      = "Strain",
+    n_reps      = "n (bio reps)",
+    mean_surv   = html("Mean colonies<br>(per 10<sup>6</sup> cells)"),
+    median_surv = html("Median colonies<br>(per 10<sup>6</sup> cells)"),
+    sem_surv    = "SEM",
+    p_val       = html("<i>P</i> vs TS559"),
+    t_stat      = html("Welch’s <i>t</i>"),
+    df          = "df",
+    stars       = "Sig."
+  ) %>%
+  fmt_missing(
+    columns = everything(),
+    missing_text = "NA"
+  ) %>%
+  tab_source_note(
+    source_note = html(
+      "Summary of lovastatin-resistance mutagenesis assay parameters. Resistant colonies were quantified per 10<sup>6</sup> cells. 
+      Statistical comparisons to TS559 were performed on log<sub>10</sub>(colonies + 1)-transformed values using one-sided Welch’s t-tests based on the a priori hypothesis of increased mutagenesis in repair-deficient strains. 
+      Exact P values, Welch’s t statistics, and degrees of freedom are reported."
+    )
+  ) %>%
+  tab_style(
+    style = cell_text(weight = "bold"),
+    locations = cells_column_labels()
+  )
+
+print(pub_table_lova)
+
+gtsave(
+  pub_table_lova,
+  "mutagenesis_assays/03_output/Table_X_Lovastatin_Mutagenesis.png"
+)

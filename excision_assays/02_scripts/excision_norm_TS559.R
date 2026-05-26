@@ -19,6 +19,7 @@
 
 library(tidyverse)
 library(ggpattern)
+library(gt)
 
 # 1. INPUT / OUTPUT ------------------------------------------------------------
 
@@ -144,6 +145,46 @@ ggsave(
   dpi = 600
 )
 
+pvals <- map_dfr(eligible_strains, function(s) {
+  x_mut <- df_240 %>%
+    filter(Strain == s) %>%
+    pull(Norm_signal)
+  
+  tt <- t.test(
+    x = x_mut,
+    y = x_ts559,
+    alternative = "less",
+    var.equal = FALSE
+  )
+  
+  tibble(
+    group1 = "TS559",
+    group2 = s,
+    p      = tt$p.value
+  )
+}) %>%
+  mutate(
+    p.adj = p.adjust(p, method = "holm"),
+    p.adj.signif = case_when(
+      p.adj <= 0.0001 ~ "****",
+      p.adj <= 0.001  ~ "***",
+      p.adj <= 0.01   ~ "**",
+      p.adj <= 0.05   ~ "*",
+      TRUE            ~ "ns"
+    )
+  ) %>%
+  left_join(
+    df_240_ss %>% dplyr::select(Strain, UL),
+    by = c("group2" = "Strain")
+  )
+
+y_pad <- 0.05 * max(df_240_ss$UL, na.rm = TRUE)
+
+pvals <- pvals %>%
+  mutate(y.position = UL + y_pad + 0.03)
+
+print(pvals %>% arrange(p.adj))
+
 # 8. SUBSET 240-MIN DATA -------------------------------------------------------
 
 df_240 <- df %>%
@@ -176,45 +217,6 @@ x_ts559 <- df_240 %>%
   filter(Strain == "TS559") %>%
   pull(Norm_signal)
 
-pvals <- map_dfr(eligible_strains, function(s) {
-  x_mut <- df_240 %>%
-    filter(Strain == s) %>%
-    pull(Norm_signal)
-  
-  tt <- t.test(
-    x = x_mut,
-    y = x_ts559,
-    alternative = "less",
-    var.equal = FALSE
-  )
-  
-  tibble(
-    group1 = "TS559",
-    group2 = s,
-    p      = tt$p.value
-  )
-}) %>%
-  mutate(
-    p.adj = p.adjust(p, method = "holm"),
-    p.adj.signif = case_when(
-      p.adj <= 0.0001 ~ "****",
-      p.adj <= 0.001  ~ "***",
-      p.adj <= 0.01   ~ "**",
-      p.adj <= 0.05   ~ "*",
-      TRUE            ~ "ns"
-    )
-  ) %>%
-  left_join(
-    df_240_ss %>% select(Strain, UL),
-    by = c("group2" = "Strain")
-  )
-
-y_pad <- 0.05 * max(df_240_ss$UL, na.rm = TRUE)
-
-pvals <- pvals %>%
-  mutate(y.position = UL + y_pad + 0.03)
-
-print(pvals %>% arrange(p.adj))
 
 # 10. 240-MIN BAR PLOT ---------------------------------------------------------
 
@@ -354,7 +356,7 @@ pvals_120_240 <- df_120_240 %>%
     )
   ) %>%
   left_join(
-    df_120_240_ss %>% select(Strain, Recovery_label, UL),
+    df_120_240_ss %>% dplyr::select(Strain, Recovery_label, UL),
     by = c("group2" = "Strain", "Recovery_label")
   ) %>%
   mutate(
@@ -556,3 +558,124 @@ ggsave(
   units = "in",
   dpi = 600
 )
+
+# ---------------- SUPPLEMENTARY TABLE: EXCISION 120 AND 240 MIN ----------------
+
+excision_120_240_stats <- df_120_240 %>%
+  dplyr::group_by(Recovery_time) %>%
+  dplyr::group_modify(~ {
+    x_ts559 <- .x %>%
+      dplyr::filter(Strain == "TS559") %>%
+      dplyr::pull(Norm_signal)
+    
+    eligible_strains <- .x %>%
+      dplyr::count(Strain, name = "n") %>%
+      dplyr::filter(Strain != "TS559", n >= 2) %>%
+      dplyr::pull(Strain) %>%
+      as.character()
+    
+    purrr::map_dfr(eligible_strains, function(s) {
+      x_mut <- .x %>%
+        dplyr::filter(Strain == s) %>%
+        dplyr::pull(Norm_signal)
+      
+      tt <- t.test(
+        x = x_mut,
+        y = x_ts559,
+        alternative = "less",
+        var.equal = FALSE
+      )
+      
+      tibble::tibble(
+        Strain = s,
+        p = tt$p.value,
+        t_stat = unname(tt$statistic),
+        df = unname(tt$parameter)
+      )
+    })
+  }) %>%
+  dplyr::ungroup() %>%
+  dplyr::mutate(
+    Recovery_label = factor(
+      Recovery_time,
+      levels = c(120, 240),
+      labels = c("2 hr", "4 hr")
+    ),
+    p_adj = p.adjust(p, method = "holm"),
+    p_adj_signif = dplyr::case_when(
+      p_adj <= 0.0001 ~ "****",
+      p_adj <= 0.001  ~ "***",
+      p_adj <= 0.01   ~ "**",
+      p_adj <= 0.05   ~ "*",
+      TRUE            ~ "ns"
+    )
+  )
+
+excision_120_240_table_data <- df_120_240_ss %>%
+  dplyr::left_join(
+    excision_120_240_stats,
+    by = c("Strain", "Recovery_label")
+  ) %>%
+  dplyr::mutate(
+    mean_signal = round(mean_signal, 2),
+    se_signal   = round(se_signal, 2),
+    p           = dplyr::if_else(Strain == "TS559", NA_character_, sprintf("%.4f", p)),
+    p_adj       = dplyr::if_else(Strain == "TS559", NA_character_, sprintf("%.4f", p_adj)),
+    t_stat      = round(t_stat, 2),
+    df          = round(df, 2),
+    p_adj_signif = dplyr::if_else(Strain == "TS559", "", p_adj_signif)
+  ) %>%
+  dplyr::select(
+    Recovery_label,
+    Strain,
+    n,
+    mean_signal,
+    se_signal,
+    p,
+    p_adj,
+    t_stat,
+    df,
+    p_adj_signif
+  )
+
+pub_table_excision_120_240 <- excision_120_240_table_data %>%
+  gt::gt(groupname_col = "Recovery_label") %>%
+  gt::tab_header(
+    title = "Supplementary Table X. Excision Product Recovery at 120 and 240 min",
+    subtitle = gt::html("Relative excision signal normalized to TS559 at 240 min")
+  ) %>%
+  gt::cols_label(
+    Strain       = "Strain",
+    n            = "n (bio reps)",
+    mean_signal  = "Mean relative signal",
+    se_signal    = "SEM",
+    p            = gt::html("Raw <i>P</i> vs TS559"),
+    p_adj        = gt::html("Holm-adjusted <i>P</i>"),
+    t_stat       = gt::html("Welch’s <i>t</i>"),
+    df           = "df",
+    p_adj_signif = "Sig."
+  ) %>%
+  gt::fmt_missing(
+    columns = everything(),
+    missing_text = "NA"
+  ) %>%
+  gt::tab_source_note(
+    source_note = gt::html(
+      "Summary of CPD-containing excision product recovery at 120 and 240 min after UV irradiation. 
+      Excision signals were normalized to the mean TS559 signal at 240 min. 
+      Statistical comparisons to TS559 were performed independently at each recovery time using one-sided Welch’s t-tests based on the a priori hypothesis of reduced excision product recovery in NER-deficient strains. 
+      P values were adjusted for multiple comparisons using the Holm method. Exact raw P values, Holm-adjusted P values, Welch’s t statistics, and degrees of freedom are reported."
+    )
+  ) %>%
+  gt::tab_style(
+    style = gt::cell_text(weight = "bold"),
+    locations = gt::cells_column_labels()
+  )
+
+print(pub_table_excision_120_240)
+
+gt::gtsave(
+  pub_table_excision_120_240,
+  "excision_assays/03_output/Table_X_Excision_Recovery_120_240min.png"
+)
+

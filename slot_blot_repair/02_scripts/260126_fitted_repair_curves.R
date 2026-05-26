@@ -391,7 +391,6 @@ ggsave(
 library(gt)
 
 # ---------------------- SUPPLEMENTARY TABLE: REPAIR ----------------------
-
 repair_table_data <- results %>%
   mutate(
     x50_mean = round(x50_strain, 1),
@@ -401,9 +400,11 @@ repair_table_data <- results %>%
       NA_character_,
       sprintf("%.4f", pval)
     ),
+    t_stat = round(t_stat, 2),
+    df_actual = round(df_actual, 2),
     AIC_Single = if_else(is.infinite(AIC_single), "Inf", sprintf("%.1f", AIC_single)),
     AIC_Bi     = if_else(is.infinite(AIC_bi), "Inf", sprintf("%.1f", AIC_bi)),
-    ModelUsed  = if_else(ModelUsed == "Bi-exponential", "Bi-Exponential", "Single Exponential")
+    ModelUsed  = if_else(ModelUsed == "Bi-exponential", "Bi-exponential", "Single exponential")
   ) %>%
   dplyr::select(
     Strain,
@@ -412,6 +413,8 @@ repair_table_data <- results %>%
     x50_sem,
     p_value,
     stars,
+    t_stat,
+    df_actual,
     AIC_Single,
     AIC_Bi,
     ModelUsed
@@ -421,28 +424,41 @@ pub_table_repair <- repair_table_data %>%
   gt() %>%
   tab_header(
     title = "Supplementary Table 2. CPD Repair Kinetics Parameters",
-    subtitle = html("x<sub>50</sub> values computed per biological replicate; AIC from mean fits")
+    subtitle = html("x<sub>50</sub> values computed from strain-level fitted repair curves; AIC from mean fits")
   ) %>%
   cols_label(
     Strain     = "Strain",
     n_reps     = "n (bio reps)",
     x50_mean   = html("x<sub>50</sub> mean (min)"),
     x50_sem    = html("x<sub>50</sub> SEM"),
-    p_value    = "p vs TS559",
+    p_value    = html("<i>P</i> vs TS559"),
     stars      = "Sig.",
-    AIC_Single = "AIC (Single-Exp)",
-    AIC_Bi     = "AIC (Bi-Exp)",
-    ModelUsed  = "Selected Model"
+    t_stat     = html("<i>t</i>"),
+    df_actual  = "df",
+    AIC_Single = "AIC (single-exp)",
+    AIC_Bi     = "AIC (bi-exp)",
+    ModelUsed  = "Selected model"
+  ) %>%
+  fmt_missing(
+    columns = everything(),
+    missing_text = "NA"
   ) %>%
   tab_source_note(
     source_note = html(
-      "Model selection by AIC; bi-exponential model selected only if >2 AIC points better than the single-exponential model. Significance from t-test on replicate x<sub>50</sub> values vs TS559."
+      "x<sub>50</sub> values were calculated from fitted strain-level repair curves. SEM was derived from replicate-level x<sub>50</sub> values. Statistical comparisons to TS559 were performed using the original two-tailed t-test framework from the analysis script, with reported t statistics, degrees of freedom, and P values. Model selection was performed by AIC using fits to the mean repair curve for each strain; bi-exponential models were selected only when the AIC improved by >2 units relative to the single-exponential model."
     )
   ) %>%
   tab_style(
     style = cell_text(weight = "bold"),
     locations = cells_column_labels()
   )
+
+print(pub_table_repair)
+
+gtsave(
+  pub_table_repair,
+  "slot_blot_repair/03_output/Table_2_CPD_Repair_Kinetics.png"
+)
 
 print(pub_table_repair)
 

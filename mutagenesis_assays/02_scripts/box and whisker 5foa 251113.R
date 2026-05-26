@@ -11,6 +11,7 @@ library(ggplot2)
 library(tidyverse)
 library(ggtext)
 library(emmeans)
+library(gt)
 
 # 1. SETUP ORDER AND COLORS ---------------------------------------------------
 
@@ -161,39 +162,173 @@ ggsave("mutagenesis_assays/03_output/5foa_survival_boxplot.pdf",
        width = 16, 
        height = 10)
 
-# 6. EXPORT STATISTICAL SUMMARY CSV --------------------------------------------
+# 6. EXPORT STATISTICAL SUMMARY CSV + SUPPLEMENTARY TABLE ----------------------
 
-# 1. Calculate Mean and SEM for all strains on raw scale
-df_stats_foa <- df %>%
-  group_by(Strain) %>%
-  summarise(
-    Avg_Survival = mean(Surv),
-    SEM = sd(Surv) / sqrt(n()),
-    .groups = 'drop'
+# Recalculate full Welch statistics
+ts559_data <- df %>%
+  dplyr::filter(Strain == "TS559") %>%
+  dplyr::pull(logSurv)
+
+foa_stats <- df %>%
+  dplyr::group_by(Strain) %>%
+  dplyr::summarise(
+    n_reps = dplyr::n(),
+    
+    mean_surv = mean(Surv, na.rm = TRUE),
+    median_surv = median(Surv, na.rm = TRUE),
+    sem_surv = sd(Surv, na.rm = TRUE) / sqrt(n_reps),
+    
+    stats_obj = list({
+      x <- logSurv[!is.na(logSurv)]
+      
+      if (as.character(dplyr::first(Strain)) == "TS559" ||
+          length(x) < 2 ||
+          length(ts559_data) < 2) {
+        NULL
+      } else {
+        tryCatch(
+          t.test(
+            x,
+            ts559_data,
+            alternative = "greater",
+            var.equal = FALSE
+          ),
+          error = function(e) NULL
+        )
+      }
+    }),
+    
+    .groups = "drop"
+  ) %>%
+  dplyr::rowwise() %>%
+  dplyr::mutate(
+    p_val = ifelse(is.null(stats_obj), NA_real_, stats_obj$p.value),
+    
+    t_stat = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      unname(stats_obj$statistic)
+    ),
+    
+    df = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      unname(stats_obj$parameter)
+    ),
+    
+    stars = dplyr::case_when(
+      Strain == "TS559" ~ "",
+      p_val < 0.001 ~ "***",
+      p_val < 0.01  ~ "**",
+      p_val < 0.05  ~ "*",
+      TRUE          ~ "ns"
+    )
+  ) %>%
+  dplyr::ungroup() %>%
+  dplyr::select(-stats_obj)
+
+# CSV export
+final_csv_foa <- foa_stats %>%
+  dplyr::mutate(
+    mean_surv = round(mean_surv, 2),
+    median_surv = round(median_surv, 2),
+    sem_surv = round(sem_surv, 2),
+    p_val = format.pval(p_val, digits = 3),
+    Significance = dplyr::if_else(stars == "" | is.na(stars), "ns", stars)
+  ) %>%
+  dplyr::select(
+    Strain,
+    n_reps,
+    mean_surv,
+    median_surv,
+    sem_surv,
+    p_val,
+    t_stat,
+    df,
+    Significance
   )
 
-# 2. Prepare significance data 
-sig_summary_foa <- sig_data %>%
-  dplyr::select(Strain, p_val, stars) %>%
-  add_row(Strain = factor("TS559", levels = strain_order), p_val = 1, stars = "ns")
-
-# 3. Merge, format, and final selection
-final_csv_foa <- df_stats_foa %>%
-  left_join(sig_summary_foa, by = "Strain") %>%
-  mutate(
-    Avg_Survival = round(Avg_Survival, 2),
-    SEM = round(SEM, 2),
-    p_val = format.pval(p_val, digits = 3),
-    Significance = if_else(stars == "" | is.na(stars), "ns", stars)
-  ) %>%
-  dplyr::select(Strain, Avg_Survival, SEM, p_val, Significance)
-
-# 4. Save to CSV
-write.csv(final_csv_foa, "mutagenesis_assays/03_output/5foa_survival_stats.csv", row.names = FALSE)
-
-
-print("--- ANOVA on log10(Surv + 1) ---")
-print(summary(fit))
+write.csv(
+  final_csv_foa,
+  "mutagenesis_assays/03_output/5foa_survival_stats.csv",
+  row.names = FALSE
+)
 
 print("--- 5-FOA Survival Assay Statistical Summary ---")
 print(final_csv_foa)
+
+# ---------------------- SUPPLEMENTARY TABLE: 5-FOA ----------------------
+
+foa_table_data <- foa_stats %>%
+  dplyr::mutate(
+    mean_surv = round(mean_surv, 1),
+    median_surv = round(median_surv, 1),
+    sem_surv = round(sem_surv, 1),
+    
+    p_val = dplyr::if_else(
+      Strain == "TS559",
+      NA_character_,
+      sprintf("%.4f", p_val)
+    ),
+    
+    t_stat = round(t_stat, 2),
+    df = round(df, 2)
+  ) %>%
+  dplyr::select(
+    Strain,
+    n_reps,
+    mean_surv,
+    median_surv,
+    sem_surv,
+    p_val,
+    t_stat,
+    df,
+    stars
+  )
+
+pub_table_foa <- foa_table_data %>%
+  gt() %>%
+  tab_header(
+    title = "Supplementary Table X. 5-FOA Resistance Mutagenesis Assay",
+    subtitle = html("5-FOA-resistant colonies quantified per 10<sup>7</sup> cells")
+  ) %>%
+  cols_label(
+    Strain      = "Strain",
+    n_reps      = "n (bio reps)",
+    
+    mean_surv   = html("Mean colonies<br>(per 10<sup>7</sup> cells)"),
+    
+    median_surv = html("Median colonies<br>(per 10<sup>7</sup> cells)"),
+    
+    sem_surv    = "SEM",
+    
+    p_val       = html("<i>P</i> vs TS559"),
+    
+    t_stat      = html("Welch’s <i>t</i>"),
+    
+    df          = "df",
+    
+    stars       = "Sig."
+  ) %>%
+  fmt_missing(
+    columns = everything(),
+    missing_text = "NA"
+  ) %>%
+  tab_source_note(
+    source_note = html(
+      "Summary of 5-FOA-resistance mutagenesis assay parameters. Resistant colonies were quantified per 10<sup>7</sup> cells. 
+      Statistical comparisons to TS559 were performed on log<sub>10</sub>(colonies + 1)-transformed values using one-sided Welch’s t-tests based on the a priori hypothesis of increased mutagenesis in repair-deficient strains. 
+      Exact P values, Welch’s t statistics, and degrees of freedom are reported."
+    )
+  ) %>%
+  tab_style(
+    style = cell_text(weight = "bold"),
+    locations = cells_column_labels()
+  )
+
+print(pub_table_foa)
+
+gtsave(
+  pub_table_foa,
+  "mutagenesis_assays/03_output/Table_X_5FOA_Mutagenesis.png"
+)
