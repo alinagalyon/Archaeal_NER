@@ -66,7 +66,13 @@ df <- raw %>%
 # Strain-level means for plot points
 df_ss <- df %>%
   group_by(Strain, Sample) %>%
-  summarise(mean_int = mean(Intensity), .groups = "drop")
+  summarise(
+    mean_int = mean(Intensity),
+    sd_int   = sd(Intensity),
+    n        = n(),
+    sem_int  = sd_int / sqrt(n),
+    .groups = "drop"
+  )
 
 mutants <- setdiff(names(strain_colors), "TS559")
 facet_order <- c("TS559", mutants)
@@ -211,6 +217,11 @@ facet_annote <- bind_rows(
 kinetics_plot <- ggplot() +
   geom_hline(yintercept = 50, linetype = "dashed", color = "grey40", linewidth = 0.6) +
   geom_line(data = preds_facets, aes(x = Sample, y = y, color = Strain, group = Strain), linewidth = 1.3) +
+  geom_errorbar(data = df_facets,aes(x = Sample, ymin = mean_int - sem_int,ymax = mean_int + sem_int,color = Strain),
+    width = 15,
+    linewidth = 0.7,
+    alpha = 0.8
+  ) +
   geom_point(data = df_facets, aes(x = Sample, y = mean_int, color = Strain, shape = Strain), size = 3) +
   geom_vline(data = x50_facets, aes(xintercept = x50, color = Strain), linetype = "dotted", linewidth = 0.8, alpha = 0.7, show.legend = FALSE) +
   
