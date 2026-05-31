@@ -610,6 +610,13 @@ excision_120_240_stats <- df_120_240 %>%
       TRUE            ~ "ns"
     )
   )
+format_p <- function(x) {
+  case_when(
+    is.na(x)   ~ NA_character_,
+    x < 0.0001 ~ "<0.0001",
+    TRUE       ~ sprintf("%.4f", x)
+  )
+}
 
 excision_120_240_table_data <- df_120_240_ss %>%
   dplyr::left_join(
@@ -619,8 +626,8 @@ excision_120_240_table_data <- df_120_240_ss %>%
   dplyr::mutate(
     mean_signal = round(mean_signal, 2),
     se_signal   = round(se_signal, 2),
-    p           = dplyr::if_else(Strain == "TS559", NA_character_, sprintf("%.4f", p)),
-    p_adj       = dplyr::if_else(Strain == "TS559", NA_character_, sprintf("%.4f", p_adj)),
+    p           = dplyr::if_else(Strain == "TS559", NA_character_, format_p(p)),
+    p_adj       = dplyr::if_else(Strain == "TS559", NA_character_, format_p(p_adj)),
     t_stat      = round(t_stat, 2),
     df          = round(df, 2),
     p_adj_signif = dplyr::if_else(Strain == "TS559", "", p_adj_signif)
