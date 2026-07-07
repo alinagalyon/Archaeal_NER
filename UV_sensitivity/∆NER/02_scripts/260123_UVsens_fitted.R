@@ -292,7 +292,7 @@ ld50_summary <- fits_rep %>%
   ungroup() %>%
   select(-stats_obj)
 
-# choose a strain-level "model used" by majority vote across reps
+# choose a strain-level model used by majority vote across reps
 model_by_strain <- fits_rep %>%
   filter(!is.na(ModelUsed)) %>%
   group_by(Strain) %>%
@@ -613,7 +613,7 @@ gtsave(
 
 # 9. EXPORT STATISTICAL SUMMARY CSV --------------------------------------------
 
-# Prepare the data for CSV export
+# Prepare data for CSV export
 # Note: LD50_mean is the LD50, LD50_sem is the SEM, and p_value is the p-value
 uv_stats_csv <- ld50_summary %>%
   mutate(
@@ -639,13 +639,10 @@ print(uv_stats_csv)
 
 # 6. AESTHETICS & NORMALIZED CALCULATIONS --------------------------------------
 
-
-# Reference values from TS559 for normalization 
 ts_ref <- ld50_summary %>% filter(Strain == "TS559")
 ld_ts  <- ts_ref$LD50_mean
 se_ts  <- ts_ref$LD50_sem
 
-# Calculate Normalized LD50 and Error 
 ld50_norm_data <- ld50_summary %>%
   mutate(
     LD50_norm = LD50_mean / ld_ts,

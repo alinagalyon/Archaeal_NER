@@ -10,8 +10,8 @@
 #     1) normalizes excision signal to the mean TS559 240-min signal,
 #     2) summarizes excision signal across biological replicates,
 #     3) generates a time-course plot of normalized excision signal,
-#     4) generates a 240-min bar plot with biological replicate points, and
-#     5) performs one-sided Welch's t-tests comparing each mutant to TS559
+#     4) generates a 120 and 240-min bar plot with biological replicate points, and
+#     5) performs Welch's t-tests comparing each mutant to TS559
 #        at 240 min, with Holm-adjusted p-values.
 # ==============================================================================
 
@@ -195,7 +195,7 @@ df_240_ss <- df_240 %>%
   summarize_signal(Norm_signal) %>%
   mutate(Strain = factor(Strain, levels = strain_order))
 
-# 9. STATISTICS: ONE-SIDED WELCH TESTS VS TS559 --------------------------------
+# 9. STATISTICS: --------------------------------
 
 n_by_strain <- df_240 %>%
   count(Strain, name = "n")

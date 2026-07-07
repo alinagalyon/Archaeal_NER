@@ -128,7 +128,6 @@ fit_logic <- function(d, is_replicate = TRUE) {
 }
 
 # ------------------------- 4. STATS & LABELS ----------------------------------
-# ------------------------- 4. STATS & LABELS ----------------------------------
 
 rep_results <- df %>%
   group_by(Strain, Rep) %>%
@@ -250,7 +249,6 @@ kinetics_plot <- ggplot() +
 
 print(kinetics_plot)
 
-# --------------------------- 7. SAVE ------------------------------------------
 ggsave(out_pdf, plot = kinetics_plot, width = 16, height = 14, units = "in", device = cairo_pdf)
 
 # --------------------------- 8. EXPORT CSV DATA -------------------------------
@@ -323,23 +321,17 @@ repair_norm_data <- repair_norm_data %>%
 
 # 2. Plotting
 plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill = Strain)) +
-  # Draw the bars
   geom_col(color = "black", alpha = 0.85, linewidth = 0.8, width = 0.6) + 
-  
-  # Add Error Bars
   geom_errorbar(
     aes(ymin = pmax(0, x50_norm - SE_norm), ymax = x50_norm + SE_norm), 
     width = 0.2, linewidth = 1, color = "black"
   ) +
-  
-  # Add Significance Stars and repair time labels
   geom_text(
     aes(y = star_y, label = stars), 
     size = 7,
     fontface = "bold",
     vjust = 0
   ) +
-  
   geom_text(
     aes(y = value_y, label = round(x50_norm, digits = 3)),
     size = 8,
@@ -362,8 +354,7 @@ plot_repair_bars <- ggplot(repair_norm_data, aes(x = Strain, y = x50_norm, fill 
   
   # Add a reference line at 1.0 (TS559 level)
   geom_hline(yintercept = 1, linetype = "dashed", linewidth = 0.8, alpha = 0.6) +
-  
-  # Styling
+                  
   scale_fill_manual(values = strain_colors) +
   scale_y_continuous(
     expand = expansion(mult = c(0, 0.1)), 
