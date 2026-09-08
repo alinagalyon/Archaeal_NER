@@ -547,7 +547,7 @@ p_length <- ggplot(
   
   geom_col(
     width = 0.85,
-    fill = "hotpink"
+    fill = "orchid3"
   ) +
   
   scale_x_continuous(
