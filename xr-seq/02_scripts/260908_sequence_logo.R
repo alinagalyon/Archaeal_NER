@@ -777,7 +777,7 @@ logo_polygons <- logo_polygons %>%
     nt_alpha = ifelse(
       outside_5pct,
       1.0,      # >5 percentage points away
-      0.25      # within ±5 percentage points
+      0.5      # within ±5 percentage points
     )
   )
 
@@ -930,3 +930,4 @@ ggsave(
   height = 6,
   units = "in"
 )
+
