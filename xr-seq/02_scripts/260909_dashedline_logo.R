@@ -1115,7 +1115,6 @@ p_comp_20_32 <- ggplot(
   ) +
   
   labs(
-    title = "CPD XR-seq",
     x = "Position",
     y = "Nucleotide frequency (% of total)"
   ) +
@@ -1129,6 +1128,7 @@ p_comp_20_32 <- ggplot(
     strip.text.y = element_text(
       angle = 0
     ),
+    axis.text.y = element_text(size = 6),
     legend.position = "right"
   )
 
@@ -1139,8 +1139,8 @@ ggsave(
   filename = "xr-seq/03_output/p_comp_20_32.pdf",
   plot = p_comp_20_32,
   device = cairo_pdf,
-  width = 9,
-  height = 14,   # adjust to fit however many length-facets are in this range
+  width = 4,
+  height = 3.5,   # adjust to fit however many length-facets are in this range
   units = "in"
 )
 
@@ -1193,7 +1193,7 @@ p_comp_33_50 <- ggplot(
   
   scale_y_continuous(
     limits = c(0, 100.5),   # small buffer instead of exactly 100
-    breaks = c(0, 50, 100),
+    breaks = c(0, 100),
     expand = c(0, 0)
   ) +
   
@@ -1203,7 +1203,6 @@ p_comp_33_50 <- ggplot(
   ) +
   
   labs(
-    title = "CPD XR-seq",
     x = "Position",
     y = "Nucleotide frequency (% of total)"
   ) +
@@ -1215,8 +1214,10 @@ p_comp_33_50 <- ggplot(
   theme(
     panel.grid = element_blank(),
     strip.text.y = element_text(
-      angle = 0
+      angle = 0, size = 5
     ),
+    axis.text.y = element_text(size = 4),
+    axis.ticks.y = element_line(linewidth = 0.2),
     legend.position = "right"
   )
 
@@ -1226,7 +1227,333 @@ ggsave(
   filename = "xr-seq/03_output/p_comp_33_50.pdf",
   plot = p_comp_33_50,
   device = cairo_pdf,
-  width = 9,
-  height = 14,   # adjust to fit however many length-facets are in this range
+  width = 4,
+  height = 3.5,   # adjust to fit however many length-facets are in this range
+  units = "in"
+)
+
+
+####### Histograms to visualize distance from 5' and 3' ends #######
+############################################################
+# Dipyrimidine frequency by position across all reads
+############################################################
+
+get_dipyrimidine_frequency_by_position <- function(
+    bam_file,
+    sample_name,
+    chunk_size = 250000,
+    max_position = 50
+) {
+  
+  cat("\nProcessing:", sample_name, "\n")
+  
+  bf <- BamFile(
+    bam_file,
+    yieldSize = chunk_size
+  )
+  
+  open(bf)
+  on.exit(close(bf), add = TRUE)
+  
+  dipyr_counts <- integer(max_position)
+  coverage_counts <- integer(max_position)
+  
+  total_reads <- 0
+  
+  repeat {
+    
+    bam <- scanBam(
+      bf,
+      param = ScanBamParam(
+        what = c("seq", "flag"),
+        flag = scanBamFlag(
+          isUnmappedQuery = FALSE,
+          isSecondaryAlignment = FALSE,
+          isSupplementaryAlignment = FALSE
+        )
+      )
+    )[[1]]
+    
+    if (length(bam$seq) == 0) {
+      break
+    }
+    
+    seqs <- bam$seq
+    flags <- bam$flag
+    
+    # Restore original R1 / excision-product orientation
+    reverse_reads <- bitwAnd(flags, 16) != 0
+    
+    if (any(reverse_reads)) {
+      seqs[reverse_reads] <-
+        reverseComplement(seqs[reverse_reads])
+    }
+    
+    seq_char <- as.character(seqs)
+    read_lengths <- width(seqs)
+    
+    for (pos in seq_len(max_position - 1)) {
+      
+      # Only reads long enough to contain a dinucleotide
+      # beginning at this position
+      keep <- read_lengths >= (pos + 1)
+      
+      if (!any(keep)) {
+        next
+      }
+      
+      dinuc <- substr(
+        seq_char[keep],
+        pos,
+        pos + 1
+      )
+      
+      coverage_counts[pos] <-
+        coverage_counts[pos] + length(dinuc)
+      
+      dipyr_counts[pos] <-
+        dipyr_counts[pos] +
+        sum(dinuc %in% c("TT", "TC", "CT", "CC"))
+    }
+    
+    total_reads <- total_reads + length(seqs)
+    
+    cat(
+      "\r",
+      format(total_reads, big.mark = ","),
+      "reads processed"
+    )
+  }
+  
+  cat("\nFinished:", sample_name, "\n")
+  
+  tibble(
+    sample = sample_name,
+    position = seq_len(max_position),
+    dipyr_count = dipyr_counts,
+    coverage = coverage_counts,
+    frequency = dipyr_count / coverage
+  ) %>%
+    filter(
+      coverage > 0
+    )
+}
+
+### Run on BAMS ######
+dipyr_freq_results <- lapply(
+  names(bam_files),
+  function(sample_i) {
+    
+    get_dipyrimidine_frequency_by_position(
+      bam_file = bam_files[[sample_i]],
+      sample_name = sample_i,
+      chunk_size = chunk_size,
+      max_position = 50
+    )
+  }
+)
+
+dipyr_freq_raw <- bind_rows(
+  dipyr_freq_results
+)
+
+dipyr_freq_combined <- dipyr_freq_raw %>%
+  group_by(position) %>%
+  summarise(
+    dipyr_count = sum(dipyr_count),
+    coverage = sum(coverage),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    frequency = dipyr_count / coverage,
+    percent = 100 * frequency
+  )
+
+# Identify first dipyrimidine with >50% frequency
+first_enriched_dipyr <- dipyr_freq_combined %>%
+  filter(
+    frequency > 0.50
+  ) %>%
+  slice_min(
+    position,
+    n = 1
+  )
+
+first_enriched_dipyr
+
+p_dipyr_freq <- ggplot(
+  dipyr_freq_combined,
+  aes(
+    x = position,
+    y = percent
+  )
+) +
+  
+  geom_col(
+    width = 0.85,
+    fill = "grey29"
+  ) +
+  
+  geom_hline(
+    yintercept = 50,
+    linetype = "dashed",
+    linewidth = 0.5
+  ) +
+  
+  scale_x_continuous(
+    breaks = seq(1, 50, by = 2)
+  ) +
+  
+  scale_y_continuous(
+    limits = c(0, 100),
+    breaks = seq(0, 100, by = 25),
+    expand = c(0, 0)
+  ) +
+  
+  labs(
+    x = "Dipyrimidine start position",
+    y = "Reads containing a\ndipyrimidine (%)"
+  ) +
+  
+  theme_classic(
+    base_size = 14
+  )
+
+p_dipyr_freq
+
+############################################################
+# Incision distances relative to enriched dipyrimidine
+############################################################
+
+enriched_start <- first_enriched_dipyr$position[[1]]
+enriched_end   <- enriched_start + 1
+
+cat(
+  "Enriched dipyrimidine spans positions",
+  enriched_start,
+  "to",
+  enriched_end,
+  "\n"
+)
+
+############################################################
+# 5' incision distance
+############################################################
+
+distance_5prime <- enriched_start - 1
+
+
+############################################################
+# 3' incision distance for each product length
+############################################################
+
+incision_3prime <- combined_lengths %>%
+  mutate(
+    distance = product_length - enriched_end
+  ) %>%
+  filter(
+    distance >= 0
+  ) %>%
+  mutate(
+    frequency = 100 * count / sum(count)
+  )
+
+### Build and plot 5' distribution ######
+incision_5prime <- tibble(
+  distance = distance_5prime,
+  count = sum(combined_lengths$count),
+  frequency = 100
+)
+
+p_5prime <- ggplot(
+  incision_5prime,
+  aes(
+    x = distance,
+    y = frequency
+  )
+) +
+  geom_col(
+    width = 0.85,
+    fill = "firebrick4"
+  ) +
+  scale_x_continuous(
+    limits = c(0, 50),
+    breaks = seq(0, 50, by = 5),
+    expand = expansion(mult = c(0, 0.015))
+  ) +
+  scale_y_continuous(
+    limits = c(0, 100),
+    breaks = seq(0, 100, by = 20),
+    expand = c(0, 0)
+  ) +
+  labs(
+    x = "5' incision distance from dipyrimidine (nt)",
+    y = "Excision-product frequency (%)"
+  ) +
+  theme_classic(
+    base_size = 14
+  ) +
+  theme(
+    axis.title.y = element_text(size = 18),
+    axis.text.y  = element_text(size = 16),
+    axis.title.x = element_text(size = 18),
+    axis.text.x  = element_text(size = 16)
+  )
+
+p_5prime
+
+
+### Plot 3' distribution ####
+p_3prime <- ggplot(
+  incision_3prime,
+  aes(
+    x = distance,
+    y = frequency
+  )
+) +
+  geom_col(
+    width = 0.85,
+    fill = "darkgreen"
+  ) +
+  scale_x_continuous(
+    limits = c(0, 50),
+    breaks = seq(0, 50, by = 5),
+    expand = expansion(mult = c(0, 0.015))
+  ) +
+  scale_y_continuous(
+    limits = c(0, 10),
+    breaks = seq(0, 10, by = 2),
+    expand = c(0, 0)
+  ) +
+  labs(
+    x = "3' incision distance from dipyrimidine (nt)",
+    y = "Excision-product frequency (%)"
+  ) +
+  theme_classic(
+    base_size = 14
+  ) + 
+  theme(
+    axis.title.y = element_text(size = 18),
+    axis.text.y  = element_text(size = 16),
+    axis.title.x = element_text(size = 18),
+    axis.text.x  = element_text(size = 16)
+  )
+
+p_3prime
+
+
+ggsave(
+  "xr-seq/03_output/CPD_5prime_incision_distance.pdf",
+  plot = p_5prime,
+  width = 7,
+  height = 5,
+  units = "in"
+)
+
+ggsave(
+  "xr-seq/03_output/CPD_3prime_incision_distance.pdf",
+  plot = p_3prime,
+  width = 7,
+  height = 5,
   units = "in"
 )

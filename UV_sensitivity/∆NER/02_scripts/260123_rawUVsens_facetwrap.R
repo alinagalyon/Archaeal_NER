@@ -25,7 +25,7 @@ df <- df %>% na.omit()
 # 2. DATA AGGREGATION & STATISTICS ---------------------------------------------
 
 # Define the order for strains in the analysis
-strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "Eta", "HAN", "aRNase_J", "PolB",
+strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "Eta", "HAN", "aRNase_J", "PolB", "Fen1",
                   "AP_lyase")
 
 df_ss <- df %>% 
@@ -71,13 +71,13 @@ uv_sens_plot <- ggplot(df_facets, aes(x = UV, y = mean_surv, color = Strain, fil
   scale_color_manual(
     breaks = strain_order,
     values = c("black", "darkturquoise", "palegreen4", "gold1", 
-               "steelblue3", "plum", "coral1", "lightsalmon", "seagreen4"),
+               "steelblue3", "plum", "coral1", "lightsalmon", "#D98B5F", "seagreen4"),
     labels = c("TS559", "\u2206aXPB", "\u2206aXPD", "\u2206aXPF", 
-               "\u2206HAN", "\u2206Eta", "\u2206aRNase J", "\u2206PolB", "\u2206AP lyase")
+               "\u2206HAN", "\u2206Eta", "\u2206aRNase J", "\u2206PolB", "\u2206Fen1","\u2206AP lyase")
   ) +
   scale_fill_manual(breaks = strain_order,
                     values = c("black", "darkturquoise", "palegreen4", "gold1", 
-                               "steelblue3", "plum", "coral1", "lightsalmon", "seagreen4")) +
+                               "steelblue3", "plum", "coral1", "lightsalmon", "#D98B5F","seagreen4")) +
   
   # Labeling, titles, theme
   labs(title = "UV Sensitivity: TS559 vs putative ΔNER strains",

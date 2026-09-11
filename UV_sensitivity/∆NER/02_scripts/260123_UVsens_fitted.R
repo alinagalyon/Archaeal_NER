@@ -54,8 +54,8 @@ rep_col    <- "rep"
 
 
 # Define global strain order and facet arrangement
-strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "Eta", "HAN", "aRNase_J", "PolB", "AP_lyase")
-
+strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "Eta", "HAN", "aRNase_J", "PolB", "Fen1", "AP_lyase")
+ 
 # Clean & standardize
 df <- df_raw %>%
   transmute(
@@ -369,12 +369,13 @@ pal <- c(
   "Eta" = "plum",
   "aRNase_J" = "red2",
   "PolB" = "lightsalmon",
+  "Fen1" = "#D98B5F",
   "AP_lyase" = "mediumpurple3"
 )
 
 shape_map <- c(
   "TS559" = 16, "aXPB" = 17, "aXPD" = 15, "aXPF" = 3,
-  "HAN" = 18, "Eta" = 4, "aRNase_J" = 6, "PolB" = 8, "AP_lyase" = 2
+  "HAN" = 18, "Eta" = 4, "aRNase_J" = 6, "PolB" = 8, "Fen1" = 7,"AP_lyase" = 2
 )
 
 legend_labels <- c(
@@ -386,6 +387,7 @@ legend_labels <- c(
   "Eta"   = "\u2206Eta",
   "aRNase_J" = "\u2206aRNase J",
   "PolB"  = "\u2206PolB",
+  "Fen1" = "\u2206Fen1",
   "AP_lyase" = "\u2206AP lyase"
 )
 
