@@ -32,7 +32,7 @@ library(patchwork)
 # 2. Input files
 ############################################################
 
-input_dir <- "xr-seq/01_input"
+input_dir <- "xr-seq//R-analysis/01_input"
 
 # CHANGE THESE TWO FILENAMES to the actual filenames
 # that you saved from Cansu.

@@ -1,0 +1,15 @@
+name: xrseq-r1
+
+channels:
+  - conda-forge
+  - bioconda
+
+dependencies:
+  - python
+  - biopython
+  - fastqc
+  - fastx_toolkit
+  - cutadapt
+  - bowtie2
+  - samtools
+  - bedtools
