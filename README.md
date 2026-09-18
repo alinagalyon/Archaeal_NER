@@ -119,21 +119,14 @@ Outputs:
 Growth curves (mean ± variability)
 Comparative strain behavior
 
-6. Summary Table (Table 2)
-Integrates key quantitative metrics across assays:
-UV sensitivity (LD₅₀)
-CPD repair kinetics (x₅₀)
-Mutation frequencies
-Formatted for publication using gt
+6. ## XR-seq processing
 
-Statistical Approach
-Model fitting: Nonlinear least squares (nlsLM)
-Model selection: Akaike Information Criterion (AIC)
-Replication strategy: All key parameters computed per biological replicate
-Statistical tests:
-Two-sided Welch t-tests (primary)
-One-sided Welch t-tests (mutagenesis assays)
-Multiple testing correction: Benjamini–Hochberg (when applicable)
+Raw XR-seq sequencing reads were processed using the workflow provided in
+`scripts/xrseq/`.
+
+See [`xrseq/scripts/README.md`](scripts/xrseq/README.md) for processing details,
+software requirements, quantitative outputs, and instructions for reproducing
+the analysis.
 
 Significance thresholds:
 
