@@ -12,7 +12,7 @@ df <- read.csv("growth_curves/01_input/85C_growth_curves.csv") %>%
   na.omit()
 
 # 2. DATA AGGREGATION & STATISTICS ---------------------------------------------
-strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "HAN", "Eta", "PolB", "aRNase_J")
+strain_order <- c("TS559", "aXPB", "aXPD", "aXPF", "Eta", "HAN",  "aRNase_J","PolB","Fen1" )
 
 df_ss <- df %>% 
   group_by(Strain, Hour) %>% 
@@ -38,14 +38,15 @@ legend_labels <- c(
   "HAN"      = "\u2206HAN",
   "Eta"      = "\u2206Eta",
   "PolB"     = "\u2206PolB",
-  "aRNase_J" = "\u2206aRNase J"
+  "aRNase_J" = "\u2206aRNase J",
+  "Fen1"     = "\u2206Fen1"
 )
 
 # Define a named color palette to prevent mapping errors
 pal_growth <- c(
   "TS559" = "black", "aXPB" = "darkturquoise", "aXPD" = "palegreen4", 
   "aXPF" = "gold2", "HAN" = "steelblue3", "Eta" = "plum", 
-  "PolB" = "lightsalmon", "aRNase_J" = "red2"
+  "PolB" = "lightsalmon", "aRNase_J" = "red2", "Fen1" = "#D98B5F"
 )
 
 growth_plot <- ggplot(df_ss, aes(x = Hour, y = mean_OD, color = Strain, fill = Strain, group = Strain)) +

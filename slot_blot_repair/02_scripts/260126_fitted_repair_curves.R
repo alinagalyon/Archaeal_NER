@@ -42,10 +42,12 @@ strain_colors <- c(
   "TS559"      = "black", 
   "∆aXPB"      = "darkturquoise", 
   "∆aXPD"      = "palegreen4", 
-  "∆aXPF"      = "gold1", "∆Eta"       = "plum",
+  "∆aXPF"      = "gold1",
+  "∆Eta"       = "plum",
   "∆HAN"       = "steelblue3",
   "∆aRNase J"  = "red2", 
   "∆PolB"      = "lightsalmon",
+  "∆Fen1"       = "#D98B5F",
   "∆AP lyase"  =  "mediumpurple3"
 )
 
@@ -229,7 +231,7 @@ kinetics_plot <- ggplot() +
   
   scale_color_manual(values = strain_colors) +
   # Added one extra shape (10) to match the 9 strains in your palette
-  scale_shape_manual(values = c(16, 17, 15, 18, 8, 3, 4, 11, 10)) + 
+  scale_shape_manual(values = c(16, 17, 15, 18, 8, 3, 4, 11, 10, 9)) + 
   scale_x_continuous(breaks = seq(0, 1000, 200), expand = c(0.02, 0)) +
   scale_y_continuous(breaks = seq(0, 120, 20), limits = c(0, 125), expand = c(0, 2)) +
   labs(title = "CPD Repair Kinetics", 

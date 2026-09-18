@@ -44,7 +44,7 @@ print(sort(unique(df$Recovery_time)))
 
 strain_order <- c(
   "TS559", "∆aXPB", "∆aXPD", "∆aXPF",
-  "∆Eta", "∆HAN", "∆aRNase J", "∆AP lyase"
+  "∆Eta", "∆HAN", "∆aRNase J", "∆PolB", "∆AP lyase"
 )
 
 strain_colors <- c(
@@ -55,6 +55,7 @@ strain_colors <- c(
   "∆Eta"       = "plum",
   "∆HAN"       = "steelblue3",
   "∆aRNase J"  = "red2",
+  "∆PolB"      = "lightsalmon",
   "∆AP lyase"  = "mediumpurple3"
 )
 
@@ -128,7 +129,7 @@ excision_plot <- ggplot(
   theme(
     axis.title      = element_text(face = "bold", size = 24),
     axis.text       = element_text(face = "bold", color = "black", size = 20),
-    legend.position = "none",
+    legend.position = "right",
     panel.grid.minor = element_blank(),
     panel.border    = element_blank(),
     axis.line       = element_line(color = "black", linewidth = 0.9)

@@ -17,7 +17,7 @@ library(gt)
 
 # Define order and colors:
 strain_order <- c("TS559", "∆aXPB", "∆aXPD", "∆aXPF", "∆Eta",
-                  "∆HAN",  "∆aRNase J", "∆PolB", "∆AP lyase", "∆m5C RNA Mtase")
+                  "∆HAN",  "∆aRNase J", "∆PolB", "∆Fen1", "∆AP lyase", "∆m5C RNA Mtase")
 
 strain_colors <- c(
   "TS559"          = "black", 
@@ -28,6 +28,7 @@ strain_colors <- c(
   "∆Eta"           = "plum",
   "∆aRNase J"      = "red2", 
   "∆PolB"          = "lightsalmon",
+  "∆Fen1"       = "#D98B5F",
   "∆AP lyase"      = "mediumpurple3", 
   "∆m5C RNA Mtase" = "darkolivegreen4"
 )
@@ -103,6 +104,7 @@ x_labels <- c(
   "∆HAN" = "∆HAN",
   "∆aRNase J" = "∆aRNase J",
   "∆PolB" = "∆PolB",
+  "∆Fen1" = "∆Fen1",
   "∆AP lyase" = "∆AP lyase",
   "∆m5C RNA Mtase" = "∆m5C\nRNA Mtase"
 )

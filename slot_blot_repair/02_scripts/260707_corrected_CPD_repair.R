@@ -79,9 +79,10 @@ strain_colors <- c(
   "HAN"       = "steelblue3",
   "aRNase_J"  = "red2",
   "PolB"      = "lightsalmon",
+  "Fen1"       = "#D98B5F",
   "AP_lyase"  = "mediumpurple3"
 )
-strain_shapes <- setNames(c(16, 17, 15, 18, 8, 3, 4, 11, 10), names(strain_colors))
+strain_shapes <- setNames(c(16, 17, 15, 18, 8, 3, 4, 11, 7, 10), names(strain_colors))
 strain_facet_order <- names(strain_colors)
 
 # Re-display standardized names with the delta prefix / original spacing for facet strips
@@ -94,6 +95,7 @@ strain_display_labels <- c(
   "HAN"       = "\u0394HAN",
   "aRNase_J"  = "\u0394aRNase J",
   "PolB"      = "\u0394PolB",
+  "Fen1"      = "\u0394Fen1",
   "AP_lyase"  = "\u0394AP lyase"
 )
 
@@ -207,9 +209,11 @@ p_growth_curves <- ggplot(growth_raw_summary_styled, aes(x = hour, y = OD_raw_me
     x = "Hours post-UV irradiation",
     y = "OD"
   ) +
-  kinetics_theme
+  kinetics_theme +
+  theme(legend.text = element_text(size = 16))
 
-ggsave(file.path(out_dir, "cpd_growth_curves_by_strain_plot.pdf"), p_growth_curves, width = 12, height = 16)
+ggsave(file.path(out_dir, "cpd_growth_curves_by_strain_plot.pdf"), p_growth_curves, width = 12, height = 16,
+       device = cairo_pdf)
 
 # -----------------------------
 # Diagnostic plot: raw OD (by replicate) + smoothed fit, log scale, BEFORE any correction
@@ -264,11 +268,14 @@ p_od_diagnostic <- ggplot() +
     shape = "Replicate"
   ) +
   kinetics_theme +
-  theme(legend.position = "bottom") +
+  theme(legend.position = "bottom",
+        legend.text = element_text(size = 16),
+        legend.title = element_text(size = 16)) +
   facet_wrap(~ strain, ncol = 2,
              labeller = as_labeller(strain_display_labels))
 
-ggsave(file.path(out_dir, "cpd_growth_od_diagnostic_plot.pdf"), p_od_diagnostic, width = 12, height = 16)
+ggsave(file.path(out_dir, "cpd_growth_od_diagnostic_plot.pdf"), p_od_diagnostic, width = 12, height = 16,
+       device = cairo_pdf)
 
 # -----------------------------
 # OD lookup from the smoothed fit
@@ -303,7 +310,7 @@ cpd_growth_corrected <- cpd %>%
     delta_observed = X - X0
   ) %>%
   rowwise() %>%
-  mutate(
+  dplyr::mutate(
     fold_growth = if (is.na(t0_hr)) NA_real_ else fold_growth_interval(strain, t0_hr, time_hr),
     delta_repair = if (is.na(fold_growth)) NA_real_ else delta_observed / fold_growth,
     delta_dilution = if (is.na(fold_growth)) NA_real_ else delta_observed - delta_repair,
@@ -312,10 +319,10 @@ cpd_growth_corrected <- cpd %>%
   ungroup() %>%
   group_by(strain) %>%
   mutate(
-    delta_repair_filled = replace_na(delta_repair, 0),   # first row of each strain (t0) has no prior interval
-    X_growth_corrected = first(X) + cumsum(delta_repair_filled),
-    percent_repaired_raw = first(X) - X,
-    percent_repaired_growth_corrected = first(X) - X_growth_corrected
+    delta_repair_filled = replace_na(delta_repair, 0),
+    X_growth_corrected = dplyr::first(X) + cumsum(delta_repair_filled),
+    percent_repaired_raw = dplyr::first(X) - X,
+    percent_repaired_growth_corrected = dplyr::first(X) - X_growth_corrected
   ) %>%
   ungroup() %>%
   dplyr::select(-delta_repair_filled)
@@ -366,7 +373,9 @@ p_corrected <- ggplot() +
     linetype = NULL
   ) +
   kinetics_theme +
-  theme(legend.position = "bottom")
+  theme(legend.position = "bottom",
+        legend.text = element_text(size = 16))
 
-ggsave(file.path(out_dir, "cpd_growth_corrected_repair_plot.pdf"), p_corrected, width = 12, height = 16)
+ggsave(file.path(out_dir, "cpd_growth_corrected_repair_plot.pdf"), p_corrected, width = 12, height = 16,
+       device = cairo_pdf)
 
