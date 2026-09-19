@@ -44,7 +44,7 @@ print(sort(unique(df$Recovery_time)))
 
 strain_order <- c(
   "TS559", "∆aXPB", "∆aXPD", "∆aXPF",
-  "∆Eta", "∆HAN", "∆aRNase J", "∆PolB", "∆AP lyase"
+  "∆Eta", "∆HAN", "∆aRNase J", "∆PolB", "∆Fen1", "∆AP lyase"
 )
 
 strain_colors <- c(
@@ -56,6 +56,7 @@ strain_colors <- c(
   "∆HAN"       = "steelblue3",
   "∆aRNase J"  = "red2",
   "∆PolB"      = "lightsalmon",
+  "∆Fen1"      = "#D98B5F",
   "∆AP lyase"  = "mediumpurple3"
 )
 
@@ -146,7 +147,57 @@ ggsave(
   dpi = 600
 )
 
+# 8. SUBSET 240-MIN DATA -------------------------------------------------------
+
+df_240 <- df %>%
+  filter(Recovery_time == 240)
+
+df_240_ss <- df_240 %>%
+  group_by(Strain) %>%
+  summarize_signal(Norm_signal) %>%
+  mutate(Strain = factor(Strain, levels = strain_order))
+
+
+# 9. STATISTICS ---------------------------------------------------------------
+
+n_by_strain <- df_240 %>%
+  dplyr::count(Strain, name = "n")
+
+ts559_n <- n_by_strain %>%
+  filter(Strain == "TS559") %>%
+  pull(n)
+
+if (length(ts559_n) == 0 || ts559_n < 2) {
+  warning("TS559 has fewer than 2 replicates at 240 min; t-tests may not be valid.")
+}
+
+eligible_strains <- n_by_strain %>%
+  filter(Strain != "TS559", n >= 2) %>%
+  pull(Strain) %>%
+  as.character()
+
+x_ts559 <- df_240 %>%
+  filter(Strain == "TS559") %>%
+  pull(Norm_signal)
+
+df_120_240 <- df %>%
+  filter(Recovery_time %in% c(120, 240)) %>%
+  mutate(
+    Recovery_label = factor(
+      Recovery_time,
+      levels = c(120, 240),
+      labels = c("2 hr", "4 hr")
+    )
+  )
+
+df_120_240_ss <- df_120_240 %>%
+  group_by(Strain, Recovery_label) %>%
+  summarize_signal(Norm_signal) %>%
+  ungroup() %>%
+  mutate(Strain = factor(Strain, levels = strain_order))
+
 pvals <- map_dfr(eligible_strains, function(s) {
+  
   x_mut <- df_240 %>%
     filter(Strain == s) %>%
     pull(Norm_signal)
@@ -161,7 +212,7 @@ pvals <- map_dfr(eligible_strains, function(s) {
   tibble(
     group1 = "TS559",
     group2 = s,
-    p      = tt$p.value
+    p = tt$p.value
   )
 }) %>%
   mutate(
@@ -186,121 +237,6 @@ pvals <- pvals %>%
 
 print(pvals %>% arrange(p.adj))
 
-# 8. SUBSET 240-MIN DATA -------------------------------------------------------
-
-df_240 <- df %>%
-  filter(Recovery_time == 240)
-
-df_240_ss <- df_240 %>%
-  group_by(Strain) %>%
-  summarize_signal(Norm_signal) %>%
-  mutate(Strain = factor(Strain, levels = strain_order))
-
-# 9. STATISTICS: --------------------------------
-
-n_by_strain <- df_240 %>%
-  count(Strain, name = "n")
-
-ts559_n <- n_by_strain %>%
-  filter(Strain == "TS559") %>%
-  pull(n)
-
-if (length(ts559_n) == 0 || ts559_n < 2) {
-  warning("TS559 has fewer than 2 replicates at 240 min; t-tests may not be valid.")
-}
-
-eligible_strains <- n_by_strain %>%
-  filter(Strain != "TS559", n >= 2) %>%
-  pull(Strain) %>%
-  as.character()
-
-x_ts559 <- df_240 %>%
-  filter(Strain == "TS559") %>%
-  pull(Norm_signal)
-
-
-# 10. 240-MIN BAR PLOT ---------------------------------------------------------
-
-point_fill_colors <- c(
-  "TS559_point" = "grey60",
-  strain_colors[names(strain_colors) != "TS559"]
-)
-
-df_240_points <- df_240 %>%
-  mutate(
-    point_fill = if_else(Strain == "TS559", "TS559_point", as.character(Strain))
-  )
-
-bar_plot_240 <- ggplot(df_240_ss, aes(x = Strain, y = mean_signal, fill = Strain)) +
-  geom_col(
-    width = 0.7,
-    color = "black",
-    linewidth = 0.5,
-    alpha = 0.85
-  ) +
-  geom_errorbar(
-    aes(ymin = LL, ymax = UL),
-    width = 0.2,
-    linewidth = 0.7
-  ) +
-  geom_point(
-    data = df_240_points,
-    aes(x = Strain, y = Norm_signal, fill = point_fill),
-    inherit.aes = FALSE,
-    shape = 21,
-    size = 2.5,
-    alpha = 0.8,
-    stroke = 0.7,
-    color = "black",
-    position = position_jitter(width = 0.12, height = 0)
-  ) +
-  geom_text(
-    data = pvals,
-    aes(x = group2, y = y.position, label = p.adj.signif),
-    inherit.aes = FALSE,
-    size = 6,
-    fontface = "bold",
-    vjust = 0
-  ) +
-  geom_text(
-    aes(y = UL + 0.04, label = round(mean_signal, 2)),
-    size = 5.5,
-    fontface = "bold",
-    vjust = 0
-  ) +
-  scale_fill_manual(
-    values = c(strain_colors, point_fill_colors),
-    guide = "none"
-  ) +
-  scale_y_continuous(
-    limits = c(0, max(pvals$y.position, na.rm = TRUE) + 0.08),
-    breaks = seq(0, 1.2, 0.2),
-    expand = expansion(mult = c(0, 0.02))
-  ) +
-  labs(
-    x = NULL,
-    y = "Relative excision signal at 240 min\n(normalized to TS559 at 240 min)"
-  ) +
-  theme_minimal(base_size = 20) +
-  theme(
-    axis.title.y   = element_text(face = "bold", size = 24),
-    axis.text.x    = element_text(face = "bold", color = "black", size = 18),
-    axis.text.y    = element_text(face = "bold", color = "black", size = 20),
-    panel.grid.minor = element_blank(),
-    panel.border   = element_blank(),
-    axis.line      = element_line(color = "black", linewidth = 0.9)
-  )
-
-print(bar_plot_240)
-
-ggsave(
-  filename = outfile_barplot,
-  plot = bar_plot_240,
-  width = 8.5,
-  height = 5,
-  units = "in",
-  dpi = 600
-)
 
 # 11. 120- AND 240-MIN BAR PLOT ------------------------------------------------
 # STATISTICS: ONE-SIDED WELCH TESTS VS TS559 AT 120 AND 240 MIN ----------------
@@ -316,7 +252,7 @@ pvals_120_240 <- df_120_240 %>%
       pull(Norm_signal)
     
     eligible_strains <- .x %>%
-      count(Strain, name = "n") %>%
+      dplyr::count(Strain, name = "n") %>%
       filter(Strain != "TS559", n >= 2) %>%
       pull(Strain) %>%
       as.character()
@@ -368,21 +304,7 @@ pvals_120_240 <- df_120_240 %>%
 
 outfile_barplot_120_240 <- "excision_assays/03_output/Excision_repair_120_240_barplot.png"
 
-df_120_240 <- df %>%
-  filter(Recovery_time %in% c(120, 240)) %>%
-  mutate(
-    Recovery_label = factor(
-      Recovery_time,
-      levels = c(120, 240),
-      labels = c("2 hr", "4 hr")
-    )
-  )
 
-df_120_240_ss <- df_120_240 %>%
-  group_by(Strain, Recovery_label) %>%
-  summarize_signal(Norm_signal) %>%
-  ungroup() %>%
-  mutate(Strain = factor(Strain, levels = strain_order))
 
 text_y_120_240 <- df_120_240 %>%
   group_by(Strain, Recovery_label) %>%
