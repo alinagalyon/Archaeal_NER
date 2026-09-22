@@ -1,6 +1,7 @@
 ###### Non-weighted logo plot ##########
 ############################################################
 # T. kodakarensis CPD XR-seq
+# Replicate 1
 # Excision-product length distribution + sequence logo
 #
 # Uses Cansu's processed:
@@ -32,7 +33,7 @@ library(patchwork)
 # 2. Input files
 ############################################################
 
-input_dir <- "xr-seq/R-analysis/01_input"
+input_dir <- "xr-seq/R-analysis/01_input/rep_1"
 
 # CHANGE THESE TWO FILENAMES to the actual filenames
 # that you saved from Cansu.

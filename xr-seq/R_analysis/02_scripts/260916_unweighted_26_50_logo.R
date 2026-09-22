@@ -1,9 +1,10 @@
 ###### Non-weighted logo plot ##########
 ############################################################
 # T. kodakarensis CPD XR-seq
+# Replicate 2
 # Excision-product length distribution + sequence logo
 #
-# Uses Cansu's processed:
+# Uses processed:
 #   1. UMI-deduplicated insert-only read-length distribution
 #   2. Nucleotide frequency by product length and position
 #
@@ -32,19 +33,19 @@ library(patchwork)
 # 2. Input files
 ############################################################
 
-input_dir <- "xr-seq//R-analysis/01_input"
+input_dir <- "xr-seq/R_analysis/01_input/rep_2"
 
 # CHANGE THESE TWO FILENAMES to the actual filenames
 # that you saved from Cansu.
 
 length_file <- file.path(
   input_dir,
-  "Tk-CPDminus_R1_001_UMIdedup_insertonly_read_length_distribution.txt"
+  "7CP60_R1_001_read_length_distribution.txt"
 )
 
 nucleotide_file <- file.path(
   input_dir,
-  "Tk-CPDminus_R1_001_UMIdedup_insertonly_monomer_R_df.txt"
+  "7CP60_R1_001_monomer_R_df.txt"
 )
 
 
@@ -52,7 +53,7 @@ nucleotide_file <- file.path(
 # 3. Output settings
 ############################################################
 
-output_dir <- "xr-seq/03_output"
+output_dir <- "xr-seq/R_analysis/03_output"
 
 dir.create(
   output_dir,
@@ -817,7 +818,7 @@ final_plot
 ggsave(
   filename = file.path(
     output_dir,
-    "CPD_read_length_26nt_50nt_logos.pdf"
+    "CPD_read_length_26nt_50nt_logos_rep2.pdf"
   ),
   plot = final_plot,
   device = cairo_pdf,
@@ -916,7 +917,7 @@ p_comp_20_32
 ggsave(
   filename = file.path(
     output_dir,
-    "Tk-CPDminus_composition_20_32.pdf"
+    "Tk-CPDminus_composition_20_32_rep2.pdf"
   ),
   plot = p_comp_20_32,
   device = cairo_pdf,
@@ -1020,7 +1021,7 @@ p_comp_33_50
 ggsave(
   filename = file.path(
     output_dir,
-    "Tk-CPDminus_composition_33_50.pdf"
+    "Tk-CPDminus_composition_33_50_rep2.pdf"
   ),
   plot = p_comp_33_50,
   device = cairo_pdf,
@@ -1053,44 +1054,135 @@ p_logo_26_full <- make_sequence_logo(
   )
 
 
+
+#######################################
+# Frequency distribution products > 10nt
+######################################
+
+
 ############################################################
-# Final stacked figure
-#
-# Read-length distribution: 1-50 nt
-# 26-mer logo:             1-26 nt, full width
-# 50-mer logo:             1-50 nt, full width
+# 2. Read processed read-length distribution
 ############################################################
 
-final_plot_new <-
-  
-  p_length /
-  p_logo_26_full /
-  p_logo_50 +
-  
-  plot_layout(
-    heights = c(
-      0.75,
-      1.25,
-      1.25
+# Expected input:
+# product_length    count
+
+length_data <- read.delim(
+  length_file,
+  header = FALSE,
+  col.names = c(
+    "product_length",
+    "count"
+  )
+) %>%
+  mutate(
+    product_length = as.integer(product_length),
+    count = as.numeric(count)
+  ) %>%
+  arrange(product_length)
+
+
+############################################################
+# 3. Keep products >10 nt and calculate frequency
+############################################################
+
+length_data_plot <- length_data %>%
+  filter(
+    product_length > 10,
+    product_length <= max_plot_position
+  ) %>%
+  mutate(
+    frequency = 100 * count / sum(count)
+  )
+
+
+############################################################
+# 4. Check read counts
+############################################################
+
+cat(
+  "\nTotal reads >10 nt:",
+  format(
+    sum(length_data_plot$count),
+    big.mark = ","
+  ),
+  "\n"
+)
+
+print(length_data_plot)
+
+
+############################################################
+# 5. Plot read-length frequency distribution
+############################################################
+
+p_length <- ggplot(
+  length_data_plot,
+  aes(
+    x = product_length,
+    y = frequency
+  )
+) +
+  geom_col(
+    width = 0.85,
+    fill = "grey29"
+  ) +
+  scale_x_continuous(
+    limits = c(
+      10.5,
+      max_plot_position + 0.5
+    ),
+    breaks = seq(
+      11,
+      max_plot_position,
+      by = 2
+    ),
+    expand = c(0, 0)
+  ) +
+  scale_y_continuous(
+    expand = expansion(
+      mult = c(0, 0.05)
+    )
+  ) +
+  labs(
+    x = "Read length (nt)",
+    y = "Read frequency (%)"
+  ) +
+  theme_classic(
+    base_size = 14
+  ) +
+  theme(
+    axis.text.x = element_text(
+      size = 8
+    ),
+    plot.margin = margin(
+      t = 5,
+      r = 5,
+      b = 5,
+      l = 5
     )
   )
 
 
-final_plot_new
+############################################################
+# 6. Display plot
+############################################################
+
+p_length
 
 
 ############################################################
-# Save
+# 7. Save plot
 ############################################################
 
 ggsave(
   filename = file.path(
     output_dir,
-    "CPD_read_length_26nt_fullwidth_50nt_logos.pdf"
+    "CPD_read_length_distribution_gt10nt_rep2.pdf"
   ),
-  plot = final_plot_new,
+  plot = p_length,
   device = cairo_pdf,
-  width = 9,
-  height = 9,
+  width = 8,
+  height = 4,
   units = "in"
 )

@@ -107,7 +107,7 @@ excision_plot <- ggplot(
   df_ss,
   aes(x = Recovery_time, y = mean_signal, color = Strain, group = Strain)
 ) +
-  geom_line(linewidth = 2.2) +
+  geom_line(linewidth = 1.5) +
   geom_errorbar(
     aes(ymin = LL, ymax = UL),
     width = 5,
@@ -128,7 +128,7 @@ excision_plot <- ggplot(
   ) +
   theme_minimal(base_size = 20) +
   theme(
-    axis.title      = element_text(face = "bold", size = 24),
+    axis.title      = element_text(face = "bold", size = 18),
     axis.text       = element_text(face = "bold", color = "black", size = 20),
     legend.position = "right",
     panel.grid.minor = element_blank(),
@@ -141,7 +141,7 @@ print(excision_plot)
 ggsave(
   filename = outfile_timecourse,
   plot = excision_plot,
-  width = 8,
+  width = 9,
   height = 5,
   units = "in",
   dpi = 600
