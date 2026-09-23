@@ -743,3 +743,89 @@ ggsave(
   height = 10
 )
 
+
+# ==============================================================================
+# 8. EXPORT COMPLETE STATISTICAL SUMMARY CSV
+# ==============================================================================
+
+# Mean-curve model selection information
+curve_fit_tbl <- fits_mean %>%
+  transmute(
+    Strain = as.character(Strain),
+    AIC_Single = AIC_Single_curve,
+    AIC_Bi = AIC_Bi_curve,
+    Delta_AIC = AIC_Single_curve - AIC_Bi_curve,
+    Selected_Model = case_when(
+      ModelUsed_curve == "bi" ~ "Bi-exponential",
+      ModelUsed_curve == "single" ~ "Single exponential",
+      TRUE ~ NA_character_
+    )
+  )
+
+# Combine LD50 statistics, statistical tests, and model selection
+uv_stats_csv <- ld50_summary %>%
+  mutate(
+    Strain = as.character(Strain),
+    
+    Strain_Label = dplyr::case_match(
+      Strain,
+      "TS559"      ~ "TS559",
+      "aXPB"       ~ "\u0394aXPB",
+      "aXPD"       ~ "\u0394aXPD",
+      "aXPF"       ~ "\u0394aXPF",
+      "HAN"        ~ "\u0394HAN",
+      "Eta"        ~ "\u0394Eta",
+      "aRNase_J"   ~ "\u0394aRNase J",
+      "PolB"       ~ "\u0394PolB",
+      "Fen1"       ~ "\u0394Fen1",
+      "AP_lyase"   ~ "\u0394AP lyase",
+      .default = Strain
+    )
+  ) %>%
+  
+  left_join(curve_fit_tbl, by = "Strain") %>%
+  
+  transmute(
+    Strain = Strain_Label,
+    
+    # Biological replicates
+    n_reps = n_reps,
+    
+    # LD50 statistics
+    LD50_mean_J_m2 = round(LD50_mean, 3),
+    LD50_SD = round(LD50_sd, 3),
+    LD50_SEM = round(LD50_sem, 3),
+    
+    # Comparison with TS559
+    Effect_size_J_m2 = round(effect_size, 3),
+    Fold_change_vs_TS559 = round(fold_change, 3),
+    
+    # Welch's t-test
+    p_value = p_value,
+    Significance = stars,
+    Welch_t = round(t_statistic, 4),
+    Welch_df = round(df, 4),
+    CI_low = round(conf_low, 3),
+    CI_high = round(conf_high, 3),
+    
+    # Model selection
+    AIC_single_exp = round(AIC_Single, 3),
+    AIC_bi_exp = round(AIC_Bi, 3),
+    Delta_AIC_single_minus_bi = round(Delta_AIC, 3),
+    Selected_model = Selected_Model
+  )
+
+# Output location
+out_csv_uv <- "UV_sensitivity/∆NER/03_output/UV_Sensitivity_Complete_Statistics.csv"
+
+# Export
+readr::write_csv(
+  uv_stats_csv,
+  out_csv_uv,
+  na = "NA"
+)
+
+# Optional: display in R console
+print(uv_stats_csv)
+
+message("Statistical summary saved to: ", out_csv_uv)

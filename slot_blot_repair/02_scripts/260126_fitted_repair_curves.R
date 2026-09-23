@@ -471,4 +471,189 @@ gtsave(
   "slot_blot_repair/03_output/Table_2_CPD_Repair_Kinetics.png"
 )
 
+# ==============================================================================
+# 8. EXPORT COMPLETE CPD REPAIR STATISTICAL SUMMARY CSV
+# ==============================================================================
+
+# TS559 reference values
+x50_ts_val <- results$x50_strain[results$Strain == "TS559"]
+
+# Calculate replicate-level x50 descriptive statistics separately
+rep_x50_summary <- rep_results %>%
+  group_by(Strain) %>%
+  summarise(
+    n_reps_with_x50 = sum(!is.na(x50)),
+    x50_rep_mean = mean(x50, na.rm = TRUE),
+    x50_rep_median = median(x50, na.rm = TRUE),
+    x50_rep_sd = sd(x50, na.rm = TRUE),
+    x50_rep_sem = x50_rep_sd / sqrt(n_reps_with_x50),
+    .groups = "drop"
+  )
+
+
+# ------------------------------------------------------------------------------
+# Combine strain-level fit information with replicate-level statistics
+# ------------------------------------------------------------------------------
+
+repair_stats_csv <- results %>%
+  
+  left_join(
+    rep_x50_summary,
+    by = "Strain"
+  ) %>%
+  
+  mutate(
+    
+    # Relative repair time compared with TS559
+    x50_fold_change_vs_TS559 =
+      x50_strain / x50_ts_val,
+    
+    x50_difference_vs_TS559 =
+      x50_strain - x50_ts_val,
+    
+    # Difference between AIC values
+    Delta_AIC_single_minus_bi =
+      AIC_single - AIC_bi,
+    
+    # Clean model name
+    Selected_model = case_when(
+      ModelUsed == "Bi-exponential" ~ "Bi-exponential",
+      ModelUsed == "Single Exponential" ~ "Single exponential",
+      TRUE ~ NA_character_
+    ),
+    
+    # Whether x50 was outside the fitted/root-finding range
+    x50_status = case_when(
+      x50_strain > 1000 ~ ">1000 min",
+      is.na(x50_strain) ~ "Not determined",
+      TRUE ~ "Determined"
+    )
+  ) %>%
+  
+  transmute(
+    
+    Strain = as.character(Strain),
+    
+    # --------------------------------------------------
+    # Biological replicates
+    # --------------------------------------------------
+    
+    n_reps = n_reps_with_x50,
+    
+    
+    # --------------------------------------------------
+    # x50 from strain-level fitted mean curve
+    # --------------------------------------------------
+    
+    x50_strain_curve_min =
+      round(x50_strain, 3),
+    
+    x50_status =
+      x50_status,
+    
+    
+    # --------------------------------------------------
+    # Replicate-level x50 statistics
+    # --------------------------------------------------
+    
+    x50_replicate_mean_min =
+      round(x50_rep_mean, 3),
+    
+    x50_replicate_median_min =
+      round(x50_rep_median, 3),
+    
+    x50_replicate_SD_min =
+      round(x50_rep_sd, 3),
+    
+    x50_replicate_SEM_min =
+      round(x50_rep_sem, 3),
+    
+    
+    # --------------------------------------------------
+    # Effect relative to TS559
+    # --------------------------------------------------
+    
+    x50_difference_vs_TS559_min =
+      round(x50_difference_vs_TS559, 3),
+    
+    x50_fold_change_vs_TS559 =
+      round(x50_fold_change_vs_TS559, 4),
+    
+    
+    # --------------------------------------------------
+    # Statistical comparison with TS559
+    # --------------------------------------------------
+    
+    p_value =
+      pval,
+    
+    Significance =
+      case_when(
+        as.character(Strain) == "TS559" ~ NA_character_,
+        TRUE ~ stars
+      ),
+    
+    t_statistic =
+      round(t_stat, 5),
+    
+    df =
+      round(df_actual, 5),
+    
+    
+    # --------------------------------------------------
+    # Model selection
+    # --------------------------------------------------
+    
+    AIC_single_exp =
+      round(AIC_single, 3),
+    
+    AIC_bi_exp =
+      round(AIC_bi, 3),
+    
+    Delta_AIC_single_minus_bi =
+      round(Delta_AIC_single_minus_bi, 3),
+    
+    Selected_model =
+      Selected_model,
+    
+    
+    # --------------------------------------------------
+    # Analysis metadata
+    # --------------------------------------------------
+    
+    x50_definition =
+      "Time at which fitted CPD signal reaches 50%",
+    
+    Statistical_test =
+      if_else(
+        as.character(Strain) == "TS559",
+        NA_character_,
+        "Two-sided comparison vs TS559"
+      ),
+    
+    Model_selection_rule =
+      "Bi-exponential selected only if AIC >2 units lower than single-exponential"
+  )
+
+
+# ------------------------------------------------------------------------------
+# Export CSV
+# ------------------------------------------------------------------------------
+
+out_csv <-
+  "slot_blot_repair/03_output/CPD_Repair_Complete_Statistics.csv"
+
+readr::write_csv(
+  repair_stats_csv,
+  out_csv,
+  na = "NA"
+)
+
+print(repair_stats_csv)
+
+message(
+  "CPD repair statistical summary saved to: ",
+  out_csv
+)
+
 

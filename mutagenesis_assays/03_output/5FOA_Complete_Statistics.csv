@@ -1,0 +1,12 @@
+Strain,n_reps,Mean_colonies_per_1e7_cells,Median_colonies_per_1e7_cells,SD_colonies,SEM_colonies,Mean_log10_colonies_plus_1,Mean_difference_vs_TS559,Median_difference_vs_TS559,Mean_fold_change_vs_TS559,Median_fold_change_vs_TS559,p_value,Significance,Welch_t,Welch_df,One_sided_95CI_lower_log10_difference,One_sided_95CI_upper_log10_difference,Transformation,Statistical_test,Alternative_hypothesis
+TS559,3,19.73,12.429,13.86,8.002,1.25792,0,0,1,1,NA,NA,NA,NA,NA,NA,log10(colonies + 1),NA,NA
+∆aXPB,3,75.342,55.263,40.022,23.107,1.84665,55.612,42.834,3.8186,4.4462,0.021347717789334187,*,3.00134,3.79284,0.16391,Inf,log10(colonies + 1),One-sided Welch t-test vs TS559,Mutant > TS559
+∆aXPD,3,80.315,74.359,59.787,34.518,1.80942,60.585,61.93,4.0707,5.9825,0.06034424821546066,ns,2.03266,3.55197,-0.04852,Inf,log10(colonies + 1),One-sided Welch t-test vs TS559,Mutant > TS559
+∆aXPF,3,527.407,666.66,275.86,159.268,2.66584,507.677,654.231,26.7311,53.6358,0.0018804734243891277,**,6.11185,3.95602,0.91526,Inf,log10(colonies + 1),One-sided Welch t-test vs TS559,Mutant > TS559
+∆Eta,4,61.426,60.561,16.591,8.296,1.78361,41.696,48.131,3.1133,4.8724,0.030532010278375155,*,3.18965,2.58346,0.11096,Inf,log10(colonies + 1),One-sided Welch t-test vs TS559,Mutant > TS559
+∆HAN,3,11.054,9.444,6.623,3.824,1.03678,-8.676,-2.985,0.5603,0.7598,0.8262865203605074,ns,-1.06509,3.95947,-0.66508,Inf,log10(colonies + 1),One-sided Welch t-test vs TS559,Mutant > TS559
+∆aRNase J,3,691.026,650,290.641,167.802,2.81382,671.296,637.571,35.024,52.2955,9.290490937675242e-4,***,8.27787,3.57744,1.14121,Inf,log10(colonies + 1),One-sided Welch t-test vs TS559,Mutant > TS559
+∆PolB,5,426.634,375,361.108,161.492,2.44118,406.904,362.571,21.6235,30.1705,0.002458913023042175,**,4.33415,5.99403,0.65266,Inf,log10(colonies + 1),One-sided Welch t-test vs TS559,Mutant > TS559
+∆Fen1,3,131.523,158.248,66.964,38.661,2.07094,111.793,145.819,6.6661,12.7318,0.010936337233240721,*,3.64854,3.99227,0.33771,Inf,log10(colonies + 1),One-sided Welch t-test vs TS559,Mutant > TS559
+∆AP lyase,3,138.42,74.07,144.898,83.657,1.97941,118.69,61.641,7.0157,5.9593,0.04782574107066339,*,2.34129,3.1997,0.01437,Inf,log10(colonies + 1),One-sided Welch t-test vs TS559,Mutant > TS559
+∆m5C RNA Mtase,4,5.452,4.816,3.13,1.565,0.77172,-14.279,-7.613,0.2763,0.3875,0.9682284981756426,ns,-2.61203,3.73534,-0.89123,Inf,log10(colonies + 1),One-sided Welch t-test vs TS559,Mutant > TS559

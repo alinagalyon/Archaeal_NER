@@ -334,3 +334,231 @@ gtsave(
   pub_table_foa,
   "mutagenesis_assays/03_output/Table_X_5FOA_Mutagenesis.png"
 )
+
+# ==============================================================================
+# 6. EXPORT COMPLETE STATISTICAL SUMMARY CSV
+# ==============================================================================
+
+# TS559 reference data on the log10-transformed scale
+ts559_data <- df %>%
+  dplyr::filter(Strain == "TS559") %>%
+  dplyr::pull(logSurv)
+
+# TS559 reference values on the original scale
+ts559_mean <- df %>%
+  dplyr::filter(Strain == "TS559") %>%
+  dplyr::summarise(mean_surv = mean(Surv, na.rm = TRUE)) %>%
+  dplyr::pull(mean_surv)
+
+ts559_median <- df %>%
+  dplyr::filter(Strain == "TS559") %>%
+  dplyr::summarise(median_surv = median(Surv, na.rm = TRUE)) %>%
+  dplyr::pull(median_surv)
+
+
+# ------------------------------------------------------------------------------
+# Calculate descriptive statistics and Welch's t-test statistics
+# ------------------------------------------------------------------------------
+
+foa_stats <- df %>%
+  dplyr::group_by(Strain) %>%
+  dplyr::summarise(
+    
+    # Sample size
+    n_reps = dplyr::n(),
+    
+    # Descriptive statistics on original scale
+    mean_surv   = mean(Surv, na.rm = TRUE),
+    median_surv = median(Surv, na.rm = TRUE),
+    sd_surv     = sd(Surv, na.rm = TRUE),
+    sem_surv    = sd_surv / sqrt(n_reps),
+    
+    # Descriptive statistics on log10-transformed scale
+    mean_log10_surv = mean(logSurv, na.rm = TRUE),
+    
+    # Statistical comparison with TS559
+    stats_obj = list({
+      
+      x <- logSurv[!is.na(logSurv)]
+      
+      if (
+        as.character(dplyr::first(Strain)) == "TS559" ||
+        length(x) < 2 ||
+        length(ts559_data) < 2
+      ) {
+        
+        NULL
+        
+      } else {
+        
+        tryCatch(
+          t.test(
+            x,
+            ts559_data,
+            alternative = "greater",
+            var.equal = FALSE,
+            conf.level = 0.95
+          ),
+          error = function(e) NULL
+        )
+      }
+    }),
+    
+    .groups = "drop"
+  ) %>%
+  
+  dplyr::rowwise() %>%
+  
+  dplyr::mutate(
+    
+    # Exact p-value
+    p_value = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      stats_obj$p.value
+    ),
+    
+    # Welch's t statistic
+    t_statistic = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      unname(stats_obj$statistic)
+    ),
+    
+    # Welch-Satterthwaite degrees of freedom
+    df = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      unname(stats_obj$parameter)
+    ),
+    
+    # Confidence interval returned by one-sided Welch test
+    conf_low = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      stats_obj$conf.int[1]
+    ),
+    
+    conf_high = ifelse(
+      is.null(stats_obj),
+      NA_real_,
+      stats_obj$conf.int[2]
+    ),
+    
+    # Effect relative to TS559 on original scale
+    mean_difference_vs_TS559 =
+      mean_surv - ts559_mean,
+    
+    median_difference_vs_TS559 =
+      median_surv - ts559_median,
+    
+    fold_change_mean_vs_TS559 =
+      mean_surv / ts559_mean,
+    
+    fold_change_median_vs_TS559 =
+      median_surv / ts559_median,
+    
+    # Significance
+    significance = dplyr::case_when(
+      as.character(Strain) == "TS559" ~ NA_character_,
+      p_value < 0.001 ~ "***",
+      p_value < 0.01  ~ "**",
+      p_value < 0.05  ~ "*",
+      TRUE            ~ "ns"
+    )
+  ) %>%
+  
+  dplyr::ungroup() %>%
+  dplyr::select(-stats_obj)
+
+
+# ------------------------------------------------------------------------------
+# Prepare final CSV
+# ------------------------------------------------------------------------------
+
+foa_stats_csv <- foa_stats %>%
+  
+  dplyr::transmute(
+    
+    Strain = as.character(Strain),
+    
+    # Replicates
+    n_reps = n_reps,
+    
+    # Descriptive statistics
+    Mean_colonies_per_1e7_cells   = round(mean_surv, 3),
+    Median_colonies_per_1e7_cells = round(median_surv, 3),
+    SD_colonies                    = round(sd_surv, 3),
+    SEM_colonies                   = round(sem_surv, 3),
+    
+    # Transformed data used for statistical testing
+    Mean_log10_colonies_plus_1 =
+      round(mean_log10_surv, 5),
+    
+    # Effect relative to TS559
+    Mean_difference_vs_TS559 =
+      round(mean_difference_vs_TS559, 3),
+    
+    Median_difference_vs_TS559 =
+      round(median_difference_vs_TS559, 3),
+    
+    Mean_fold_change_vs_TS559 =
+      round(fold_change_mean_vs_TS559, 4),
+    
+    Median_fold_change_vs_TS559 =
+      round(fold_change_median_vs_TS559, 4),
+    
+    # Welch's t-test
+    p_value = p_value,
+    
+    Significance = significance,
+    
+    Welch_t = round(t_statistic, 5),
+    
+    Welch_df = round(df, 5),
+    
+    One_sided_95CI_lower_log10_difference =
+      round(conf_low, 5),
+    
+    One_sided_95CI_upper_log10_difference =
+      round(conf_high, 5),
+    
+    # Statistical method
+    Transformation =
+      "log10(colonies + 1)",
+    
+    Statistical_test =
+      dplyr::if_else(
+        Strain == "TS559",
+        NA_character_,
+        "One-sided Welch t-test vs TS559"
+      ),
+    
+    Alternative_hypothesis =
+      dplyr::if_else(
+        Strain == "TS559",
+        NA_character_,
+        "Mutant > TS559"
+      )
+  )
+
+
+# ------------------------------------------------------------------------------
+# Export CSV
+# ------------------------------------------------------------------------------
+
+out_csv_foa <-
+  "mutagenesis_assays/03_output/5FOA_Complete_Statistics.csv"
+
+readr::write_csv(
+  foa_stats_csv,
+  out_csv_foa,
+  na = "NA"
+)
+
+print(foa_stats_csv)
+
+message(
+  "5-FOA statistical summary saved to: ",
+  out_csv_foa
+)

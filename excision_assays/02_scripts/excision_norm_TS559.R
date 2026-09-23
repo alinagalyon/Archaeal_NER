@@ -609,3 +609,307 @@ gt::gtsave(
   "excision_assays/03_output/Table_X_Excision_Recovery_120_240min.png"
 )
 
+# ==============================================================================
+# 12. EXPORT COMPLETE 120- AND 240-MIN STATISTICAL SUMMARY CSV
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Calculate complete Welch test statistics at each recovery time
+# ------------------------------------------------------------------------------
+
+excision_120_240_stats <- df_120_240 %>%
+  
+  dplyr::group_by(Recovery_time) %>%
+  
+  dplyr::group_modify(~ {
+    
+    # TS559 reference values for this recovery time
+    x_ts559 <- .x %>%
+      dplyr::filter(Strain == "TS559") %>%
+      dplyr::pull(Norm_signal)
+    
+    # Strains with enough biological replicates for statistical testing
+    eligible_strains <- .x %>%
+      dplyr::count(Strain, name = "n") %>%
+      dplyr::filter(
+        Strain != "TS559",
+        n >= 2
+      ) %>%
+      dplyr::pull(Strain) %>%
+      as.character()
+    
+    # Perform one-sided Welch's t-test for each mutant vs TS559
+    purrr::map_dfr(
+      eligible_strains,
+      function(s) {
+        
+        x_mut <- .x %>%
+          dplyr::filter(Strain == s) %>%
+          dplyr::pull(Norm_signal)
+        
+        tt <- t.test(
+          x = x_mut,
+          y = x_ts559,
+          alternative = "less",
+          var.equal = FALSE,
+          conf.level = 0.95
+        )
+        
+        tibble::tibble(
+          Strain = s,
+          
+          p_value = tt$p.value,
+          
+          t_statistic =
+            unname(tt$statistic),
+          
+          df =
+            unname(tt$parameter),
+          
+          conf_low =
+            tt$conf.int[1],
+          
+          conf_high =
+            tt$conf.int[2]
+        )
+      }
+    )
+  }) %>%
+  
+  dplyr::ungroup() %>%
+  
+  # Holm correction across comparisons
+  mutate(
+    p_value_Holm = p.adjust(
+      p_value,
+      method = "holm"
+    ),
+    
+    significance_Holm = case_when(
+      p_value_Holm <= 0.0001 ~ "****",
+      p_value_Holm <= 0.001  ~ "***",
+      p_value_Holm <= 0.01   ~ "**",
+      p_value_Holm <= 0.05   ~ "*",
+      TRUE                   ~ "ns"
+    )
+  )
+
+
+# ------------------------------------------------------------------------------
+# Calculate descriptive statistics
+# ------------------------------------------------------------------------------
+
+excision_120_240_summary <- df_120_240 %>%
+  
+  group_by(
+    Recovery_time,
+    Recovery_label,
+    Strain
+  ) %>%
+  
+  summarise(
+    
+    # Biological replicates
+    n_reps = sum(!is.na(Norm_signal)),
+    
+    # Descriptive statistics
+    mean_signal =
+      mean(Norm_signal, na.rm = TRUE),
+    
+    median_signal =
+      median(Norm_signal, na.rm = TRUE),
+    
+    sd_signal =
+      sd(Norm_signal, na.rm = TRUE),
+    
+    sem_signal =
+      sd_signal / sqrt(n_reps),
+    
+    .groups = "drop"
+  )
+
+
+# ------------------------------------------------------------------------------
+# Add TS559 reference values for effect-size calculations
+# ------------------------------------------------------------------------------
+
+ts559_reference <- excision_120_240_summary %>%
+  
+  filter(Strain == "TS559") %>%
+  
+  transmute(
+    Recovery_time,
+    
+    TS559_mean =
+      mean_signal,
+    
+    TS559_median =
+      median_signal
+  )
+
+
+# ------------------------------------------------------------------------------
+# Combine descriptive statistics and statistical tests
+# ------------------------------------------------------------------------------
+
+excision_120_240_csv <- excision_120_240_summary %>%
+  
+  left_join(
+    ts559_reference,
+    by = "Recovery_time"
+  ) %>%
+  
+  left_join(
+    excision_120_240_stats,
+    by = c(
+      "Recovery_time",
+      "Strain"
+    )
+  ) %>%
+  
+  mutate(
+    
+    # Difference relative to TS559
+    mean_difference_vs_TS559 =
+      mean_signal - TS559_mean,
+    
+    median_difference_vs_TS559 =
+      median_signal - TS559_median,
+    
+    # Fold-change relative to TS559
+    mean_fold_change_vs_TS559 =
+      mean_signal / TS559_mean,
+    
+    median_fold_change_vs_TS559 =
+      median_signal / TS559_median
+  ) %>%
+  
+  transmute(
+    
+    # --------------------------------------------------
+    # Sample information
+    # --------------------------------------------------
+    
+    Recovery_time_min =
+      Recovery_time,
+    
+    Recovery_time =
+      as.character(Recovery_label),
+    
+    Strain =
+      as.character(Strain),
+    
+    n_reps =
+      n_reps,
+    
+    
+    # --------------------------------------------------
+    # Descriptive statistics
+    # --------------------------------------------------
+    
+    Mean_relative_excision_signal =
+      round(mean_signal, 4),
+    
+    Median_relative_excision_signal =
+      round(median_signal, 4),
+    
+    SD_relative_excision_signal =
+      round(sd_signal, 4),
+    
+    SEM_relative_excision_signal =
+      round(sem_signal, 4),
+    
+    
+    # --------------------------------------------------
+    # Effect relative to TS559
+    # --------------------------------------------------
+    
+    Mean_difference_vs_TS559 =
+      round(mean_difference_vs_TS559, 4),
+    
+    Median_difference_vs_TS559 =
+      round(median_difference_vs_TS559, 4),
+    
+    Mean_fold_change_vs_TS559 =
+      round(mean_fold_change_vs_TS559, 4),
+    
+    Median_fold_change_vs_TS559 =
+      round(median_fold_change_vs_TS559, 4),
+    
+    
+    # --------------------------------------------------
+    # Welch's t-test
+    # --------------------------------------------------
+    
+    p_value =
+      p_value,
+    
+    Holm_adjusted_p_value =
+      p_value_Holm,
+    
+    Significance_Holm =
+      significance_Holm,
+    
+    Welch_t =
+      round(t_statistic, 5),
+    
+    Welch_df =
+      round(df, 5),
+    
+    One_sided_95CI_lower_difference =
+      round(conf_low, 5),
+    
+    One_sided_95CI_upper_difference =
+      round(conf_high, 5),
+    
+    
+    # --------------------------------------------------
+    # Analysis metadata
+    # --------------------------------------------------
+    
+    Normalization =
+      "Relative to mean TS559 excision signal at 240 min",
+    
+    Statistical_test =
+      if_else(
+        Strain == "TS559",
+        NA_character_,
+        "One-sided Welch t-test vs TS559"
+      ),
+    
+    Alternative_hypothesis =
+      if_else(
+        Strain == "TS559",
+        NA_character_,
+        "Mutant < TS559"
+      ),
+    
+    Multiple_testing_correction =
+      if_else(
+        Strain == "TS559",
+        NA_character_,
+        "Holm"
+      )
+  )
+
+
+# ------------------------------------------------------------------------------
+# Export CSV
+# ------------------------------------------------------------------------------
+
+out_csv_excision <-
+  "excision_assays/03_output/Excision_120_240_Complete_Statistics.csv"
+
+readr::write_csv(
+  excision_120_240_csv,
+  out_csv_excision,
+  na = "NA"
+)
+
+print(excision_120_240_csv)
+
+message(
+  "Excision 120/240-min statistical summary saved to: ",
+  out_csv_excision
+)
+
