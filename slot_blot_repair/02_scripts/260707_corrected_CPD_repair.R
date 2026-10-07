@@ -32,8 +32,7 @@
 #                                                    delta_repair, delta_dilution, running X_corrected)
 #   - cpd_growth_corrected_repair_plot.pdf        (observed vs corrected, by strain)
 #
-# NOTE: all faceted plots now use a SHARED y-axis across facets (no free_y),
-# so panels are directly comparable at a glance.
+
 
 library(tidyverse)
 library(readxl)
@@ -68,8 +67,7 @@ flag_fold_growth_over <- 10  # informational only now (correction is bounded eit
 # -----------------------------
 # Shared strain palette / theme (matches CPD_Repair_Efficiency_Fitted_Facets.pdf)
 # -----------------------------
-# Keyed to the OUTPUT of standardize_strain() (no delta, underscores), since that's
-# what ends up in the `strain` column throughout this script.
+
 strain_colors <- c(
   "TS559"     = "black",
   "aXPB"      = "darkturquoise",
@@ -216,7 +214,7 @@ ggsave(file.path(out_dir, "cpd_growth_curves_by_strain_plot.pdf"), p_growth_curv
        device = cairo_pdf)
 
 # -----------------------------
-# Diagnostic plot: raw OD (by replicate) + smoothed fit, log scale, BEFORE any correction
+# Diagnostic plot: raw OD (by replicate) + smoothed fit, log scale, before any correction
 # -----------------------------
 strain_list <- unique(growth_mean$strain)
 
@@ -239,7 +237,7 @@ od_fit_curves <- growth_mean %>%
   ungroup() %>%
   mutate(OD_fit = exp(logOD_fit))
 
-# Warn about any strains present in the data but missing from the shared palette
+
 unmapped_strains <- setdiff(unique(growth_mean$strain), strain_facet_order)
 if (length(unmapped_strains) > 0) {
   warning("Strain(s) not in strain_colors palette (will be dropped from styled plots): ",
@@ -345,7 +343,7 @@ plot_df <- cpd_growth_corrected_styled %>%
   )
 
 # TS559's raw curve, duplicated into every other facet as a black reference curve
-# (matches the reference kinetics plot convention)
+
 ts559_ref <- plot_df %>%
   filter(strain == "TS559", curve == "Growth-dilution corrected") %>%
   dplyr::select(time_hr, percent_remaining)

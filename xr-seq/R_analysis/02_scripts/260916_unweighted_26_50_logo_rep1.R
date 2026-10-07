@@ -53,7 +53,7 @@ nucleotide_file <- file.path(
 # 3. Output settings
 ############################################################
 
-output_dir <- "xr-seq/03_output"
+output_dir <- "xr-seq/R_analysis/03_output"
 
 dir.create(
   output_dir,

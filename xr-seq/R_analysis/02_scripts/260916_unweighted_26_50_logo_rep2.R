@@ -40,12 +40,12 @@ input_dir <- "xr-seq/R_analysis/01_input/rep_2"
 
 length_file <- file.path(
   input_dir,
-  "7CP60_R1_001_read_length_distribution.txt"
+  "DDD1o30_R1_001_read_length_distribution.txt"
 )
 
 nucleotide_file <- file.path(
   input_dir,
-  "7CP60_R1_001_monomer_R_df.txt"
+  "DDD1o30_R1_001_monomer_R_df.txt"
 )
 
 
