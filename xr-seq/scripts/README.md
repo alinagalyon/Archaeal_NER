@@ -10,9 +10,6 @@ The libraries were sequenced as paired-end reads. **Only R1 was used for the
 analysis in this repository.** R2 is retained as part of the original raw
 sequencing dataset but is not analyzed by this workflow.
 
-For a public sequencing-data deposition, submit the complete paired-end raw
-FASTQ set (R1 and R2). In the GEO/SRA metadata, state explicitly that only R1
-was used for the analyses reported in the manuscript.
 
 ## Recommended deposited files
 
@@ -42,11 +39,10 @@ same nucleotide-composition information and does not need to be deposited if
 BAM, SAM, and BED files are alignment/intermediate files in this workflow and
 are not the primary processed-data products.
 
-Replace this section with the final accession once assigned:
+Accession info:
 
-- GEO accession: **[GSE/TBD]**
-- SRA accession: **[SRP/TBD]**
-- Code release/DOI: **[GitHub release or Zenodo DOI/TBD]**
+- SRA accession: SRR40979792
+- Code release/DOI: https://github.com/alinagalyon/Archaeal_NER
 
 ## Workflow
 
@@ -92,8 +88,7 @@ conda activate xrseq-r1
 
 SLURM (`sbatch`) is supplied by the HPC cluster.
 
-For the final release, record the exact software versions used for the
-manuscript analysis.
+
 
 ## Example run
 
@@ -176,19 +171,4 @@ quantitative products:
 Because these intermediates can be regenerated from the raw FASTQ files using
 the code and reference genome, they should not normally be committed to GitHub.
 
-## Manuscript Methods wording
 
-A concise version that can be adapted for the Methods section is:
-
-> Paired-end libraries were sequenced, but only R1 reads were used for the
-> analyses described here. Exact R1 sequences were first collapsed before
-> removal of the UMI-containing adapter. Adapter-containing reads were trimmed
-> with cutadapt and aligned to the reference genome with Bowtie2 using the
-> `--very-sensitive` preset. Read-length distributions were calculated from all
-> mapped reads. For nucleotide-composition analysis, strand-aware genomic
-> sequences corresponding to mapped reads were retrieved and the fraction of
-> each nucleotide at each read position was calculated separately by read
-> length.
-
-Add the exact reference-genome name/build and software versions used in the
-final manuscript.
